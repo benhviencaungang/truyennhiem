@@ -1798,63 +1798,110 @@
 
             const editId = sessionStorage.getItem('editReportId');
             let result;
-            // --- BẮT ĐẦU ĐOẠN CODE KIỂM TRA TRÙNG LẶP ---
+             // --- BẮT ĐẦU ĐOẠN CODE KIỂM TRA TRÙNG LẶP (MỐC 14 NGÀY) ---
             try {
-                // Truy vấn tìm các ca bệnh có cùng Tên hoặc cùng CCCD để tối ưu hiệu suất truy vấn
+                // Lấy thêm các trường ngày tháng để tính khoảng cách 14 ngày
                 let checkQuery = supabaseClient.from('form_benh_truyen_nhiem')
-                    .select('id, ho_va_ten, cmnd, chan_doan_chinh'); // Chỉ lấy các trường cần thiết
+                    .select('id, ho_va_ten, cmnd, chan_doan_chinh, ngay_chan_doan, ngay_nhap_vien, ngay_khoi_phat, thoi_gian');
 
                 if (editId) {
                     checkQuery = checkQuery.neq('id', editId); // Bỏ qua bản ghi đang sửa
                 }
 
-                let orQuery = `ho_va_ten.ilike.${payload.ho_va_ten}`;
-                if (payload.cmnd) orQuery += `,cmnd.eq.${payload.cmnd}`;
+                const cleanName = (payload.ho_va_ten || '').trim().replace(/"/g, '');
+                const cleanCmnd = (payload.cmnd || '').trim();
+                let orQuery = `ho_va_ten.ilike."${cleanName}"`;
+                if (cleanCmnd) orQuery += `,cmnd.eq."${cleanCmnd}"`;
                 checkQuery = checkQuery.or(orQuery);
 
                 const { data: existingRecords, error: checkErr } = await checkQuery;
 
                 if (!checkErr && existingRecords && existingRecords.length > 0) {
+                    // Hàm chuẩn hóa chuỗi để so sánh chính xác
+                    const normalizeText = (str) => (str || '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+                    // Hàm chuyển đổi chuỗi ngày (DD/MM/YYYY hoặc YYYY-MM-DD) về đối tượng Date lúc 00:00:00
+                    const parseAnyDate = (dateStr) => {
+                        if (!dateStr || typeof dateStr !== 'string') return null;
+                        const cleanStr = dateStr.trim().split(' ')[0].split('T')[0];
+
+                        if (cleanStr.includes('/')) {
+                            const parts = cleanStr.split('/');
+                            if (parts.length === 3) {
+                                const d = new Date(parseInt(parts[2], 10), parseInt(parts[1], 10) - 1, parseInt(parts[0], 10));
+                                return isNaN(d.getTime()) ? null : d;
+                            }
+                        }
+                        if (cleanStr.includes('-')) {
+                            const parts = cleanStr.split('-');
+                            if (parts.length === 3) {
+                                const d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+                                return isNaN(d.getTime()) ? null : d;
+                            }
+                        }
+                        return null;
+                    };
+
+                    // Ngày của ca bệnh đang nhập (Ưu tiên: Ngày chẩn đoán -> Ngày nhập viện -> Ngày khởi phát -> Thời gian tạo)
+                    const newDateStr = payload.ngay_chan_doan || payload.ngay_nhap_vien || payload.ngay_khoi_phat || payload.thoi_gian;
+                    const newDate = parseAnyDate(newDateStr) || new Date();
+                    newDate.setHours(0, 0, 0, 0);
+
                     let isDuplicate = false;
+                    let duplicateDays = 0;
+                    let duplicateDateDisplay = '';
 
                     for (let record of existingRecords) {
-                        let isNameMatch = false;
-                        let isCmndMatch = false;
-                        let isDiagnosisMatch = false;
+                        // 1. So sánh Họ và tên (không phân biệt hoa thường, khoảng trắng thừa)
+                        const isNameMatch = record.ho_va_ten && payload.ho_va_ten &&
+                            normalizeText(record.ho_va_ten) === normalizeText(payload.ho_va_ten);
 
-                        // 1. So sánh Tên (không phân biệt hoa thường)
-                        if (record.ho_va_ten && payload.ho_va_ten && record.ho_va_ten.trim().toLowerCase() === payload.ho_va_ten.trim().toLowerCase()) {
-                            isNameMatch = true;
-                        }
+                        // 2. So sánh CCCD/CMND
+                        const isCmndMatch = record.cmnd && payload.cmnd &&
+                            record.cmnd.trim() === payload.cmnd.trim();
 
-                        // 2. So sánh CCCD
-                        if (record.cmnd && payload.cmnd && record.cmnd.trim() === payload.cmnd.trim()) {
-                            isCmndMatch = true;
-                        }
+                        // 3. So sánh Mã bệnh / Chẩn đoán chính
+                        const isDiagnosisMatch = record.chan_doan_chinh && payload.chan_doan_chinh &&
+                            normalizeText(record.chan_doan_chinh) === normalizeText(payload.chan_doan_chinh);
 
-                        // 3. So sánh Chẩn đoán chính (So sánh mã bệnh/tên bệnh)
-                        if (record.chan_doan_chinh && payload.chan_doan_chinh && record.chan_doan_chinh.trim().toLowerCase() === payload.chan_doan_chinh.trim().toLowerCase()) {
-                            isDiagnosisMatch = true;
-                        }
-
-                        // Nếu trùng CẢ 3 thông tin: Tên + CCCD + Chẩn đoán chính thì mới báo trùng
+                        // Khi trùng cả 3 điều kiện: kiểm tra tiếp khoảng cách ngày
                         if (isNameMatch && isCmndMatch && isDiagnosisMatch) {
-                            isDuplicate = true;
-                            break; // Dừng vòng lặp ngay khi phát hiện trùng
+                            const oldDateStr = record.ngay_chan_doan || record.ngay_nhap_vien || record.ngay_khoi_phat || record.thoi_gian;
+                            const oldDate = parseAnyDate(oldDateStr);
+
+                            if (oldDate) {
+                                oldDate.setHours(0, 0, 0, 0);
+                                const diffDays = Math.round(Math.abs(newDate.getTime() - oldDate.getTime()) / (1000 * 60 * 60 * 24));
+
+                                // Từ 14 ngày trở lại (<= 14): chặn thêm mới | Quá 14 ngày (> 14): bỏ qua để cho phép nhập tiếp
+                                if (diffDays <= 14) {
+                                    isDuplicate = true;
+                                    duplicateDays = diffDays;
+                                    duplicateDateDisplay = record.ngay_chan_doan || record.ngay_nhap_vien || (record.thoi_gian ? record.thoi_gian.split(' ')[0] : '');
+                                    break;
+                                }
+                            } else {
+                                // Bản ghi cũ bị trống hoàn toàn thông tin ngày tháng -> chặn an toàn
+                                isDuplicate = true;
+                                break;
+                            }
                         }
                     }
 
                     if (isDuplicate) {
-                        window.showToast("Cảnh báo: Dữ liệu bị trùng! Bệnh nhân này đã được báo cáo với bệnh/chẩn đoán này rồi.", "error");
+                        const detailMsg = duplicateDateDisplay
+                            ? ` (Ca gần nhất ngày ${duplicateDateDisplay}, cách ${duplicateDays} ngày - chưa quá 14 ngày)`
+                            : '';
+                        window.showToast(`Cảnh báo: Không cho phép thêm mới! Bệnh nhân đã có dữ liệu trùng mã bệnh trong vòng 14 ngày${detailMsg}.`, "error");
                         btn.innerHTML = originalText;
                         btn.disabled = false;
-                        return; // Dừng việc lưu vào Database, form vẫn giữ nguyên để sửa
+                        return; // Dừng lưu Database, giữ nguyên dữ liệu trên form
                     }
                 }
             } catch (error) {
                 console.error("Lỗi khi kiểm tra trùng lặp:", error);
             }
-            // --- KẾT THÚC ĐOẠN CODE KIỂM TRA TRÙNG LẶP ---
+            // --- KẾT THÚC ĐOẠN CODE KIỂM TRA TRÙNG LẶP (MỐC 14 NGÀY) ---
             if (editId) {
                 result = await supabaseClient.from('form_benh_truyen_nhiem').update(payload).eq('id', editId);
             } else {
