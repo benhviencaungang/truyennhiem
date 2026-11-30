@@ -320,7 +320,9 @@
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-1">CMND/CCCD/HC (3) <span
                                         id="cmnd_asterisk" class="text-red-500">*</span></label>
-                                <input type="text" id="cmnd" required maxlength="20" oninput="this.value = this.value.replace(/[^0-9]/g, '')" placeholder="Nhập 9, 12 hoặc 20 số (Dưới 14T nhập của người đi theo)"
+                                <input type="text" id="cmnd" required maxlength="20"
+                                    oninput="this.value = this.value.replace(/[^0-9]/g, '')"
+                                    placeholder="Nhập 9, 12 hoặc 20 số (Dưới 14T nhập của người đi theo)"
                                     class="w-full border border-gray-300 rounded p-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
                             </div>
                             <div>
@@ -431,7 +433,7 @@
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
                             <div class="md:col-span-1">
                                 <label class="block text-sm font-medium text-gray-700 mb-1">Địa chỉ cụ thể (nơi ở) (15)
-                                    <span class="text-red-500">*</span></label>
+                                    <span id="asterisk_dia_chi" class="text-red-500">*</span></label>
                                 <input type="text" id="dia_chi_chi_tiet" required placeholder="Số nhà, đường, khóm..."
                                     class="w-full border border-gray-300 rounded p-2 focus:ring-2 focus:ring-blue-500 outline-none">
                             </div>
@@ -496,7 +498,7 @@
 
                             <div>
                                 <label class="block text-sm font-medium text-gray-700 mb-1">Phân loại chẩn đoán (11)
-                                    <span class="text-red-500">*</span></label>
+                                    <span id="asterisk_phan_loai_cd" class="text-red-500">*</span></label>
                                 <select id="phan_loai_chan_doan" required
                                     class="w-full border border-gray-300 rounded p-2 focus:ring-2 focus:ring-blue-500 outline-none">
                                     <option value="">-- Chọn phân loại --</option>
@@ -581,7 +583,200 @@
                             </div>
                         </div>
                     </div>
+                    <!-- KHỐI DỮ LIỆU RIÊNG CHO CA SỐT RÉT (B50 - B54) -->
+                    <div id="malaria_section"
+                        class="hidden mt-6 p-5 bg-amber-50 border-2 border-amber-300 rounded-lg space-y-5">
+                        <div class="flex items-center justify-between border-b border-amber-300 pb-2">
+                            <h3 class="text-lg font-bold text-amber-900">🦟 Thông Tin Bổ Sung Ca Sốt Rét (B50 - B54)
+                            </h3>
+                            <span class="text-xs bg-amber-200 text-amber-900 px-2 py-1 rounded font-semibold">Luồng
+                                nghiệp vụ riêng
+                                ECDS</span>
+                        </div>
 
+                        <!-- Nơi làm việc & Ngày bắt đầu điều trị & Lưu nháp -->
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div class="relative">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Xã/Phường nơi làm việc <span
+                                        class="text-red-500">*</span></label>
+                                <input type="text" id="sr_xa_lam_viec_hien_thi" autocomplete="off"
+                                    placeholder="Gõ tìm xã/phường nơi làm việc..."
+                                    class="w-full border border-gray-300 rounded p-2 focus:ring-2 focus:ring-amber-500 outline-none bg-white">
+                                <div id="srXaLamViecDropdown" class="dropdown-list"></div>
+                                <input type="hidden" id="sr_ma_xa_noi_lam_viec">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Ngày bắt đầu điều trị <span
+                                        class="text-red-500">*</span></label>
+                                <input type="date" id="sr_ngay_bat_dau_dieu_tri"
+                                    class="w-full border border-gray-300 rounded p-2 bg-white">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Trạng thái nộp cổng</label>
+                                <select id="sr_trang_thai_luu"
+                                    class="w-full border border-gray-300 rounded p-2 bg-white">
+                                    <option value="2">Nộp chính thức (trangThaiLuu = 2)</option>
+                                    <option value="1">Lưu nháp trên cổng (trangThaiLuu = 1)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- 1. Triệu chứng khởi phát -->
+                        <div class="bg-white p-3 rounded border border-amber-200">
+                            <label class="block text-sm font-bold text-gray-800 mb-2">1. Triệu chứng khởi phát (Chọn ít
+                                nhất 1) <span class="text-red-500">*</span></label>
+                            <div class="flex flex-wrap gap-6 text-sm">
+                                <label class="inline-flex items-center space-x-2"><input type="checkbox" id="sr_tc_sot"
+                                        class="rounded text-amber-600"> <span>Sốt</span></label>
+                                <label class="inline-flex items-center space-x-2"><input type="checkbox"
+                                        id="sr_tc_ret_run" class="rounded text-amber-600"> <span>Rét run</span></label>
+                                <label class="inline-flex items-center space-x-2"><input type="checkbox"
+                                        id="sr_tc_va_mo_hoi" class="rounded text-amber-600"> <span>Vã mồ
+                                        hôi</span></label>
+                                <label class="inline-flex items-center space-x-2"><input type="checkbox" id="sr_tc_khac"
+                                        onchange="document.getElementById('sr_mo_ta_tc_khac_wrap').classList.toggle('hidden', !this.checked)"
+                                        class="rounded text-amber-600"> <span>Triệu chứng khác</span></label>
+                            </div>
+                            <div id="sr_mo_ta_tc_khac_wrap" class="hidden mt-2">
+                                <input type="text" id="sr_mo_ta_tc_khac"
+                                    placeholder="Mô tả triệu chứng khác (* bắt buộc)..."
+                                    class="w-full border border-gray-300 rounded p-2 text-sm">
+                            </div>
+                        </div>
+
+                        <!-- 2, 3, 6, 7: Xét nghiệm, Phát hiện, Tiền sử, Phân loại -->
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 bg-white p-3 rounded border border-amber-200">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">2a. Kết quả soi lam</label>
+                                <select id="sr_kq_soi_lam" onchange="window.toggleSoiLamDuongTinh()"
+                                    class="w-full border border-gray-300 rounded p-2 text-sm">
+                                    <option value="">-- Không thực hiện --</option>
+                                    <option value="0">0. Âm tính</option>
+                                    <option value="1">1. Dương tính - P.f (falciparum)</option>
+                                    <option value="2">2. Dương tính - P.v (vivax)</option>
+                                    <option value="3">3. Dương tính - P.o (ovale)</option>
+                                    <option value="4">4. Dương tính - P.m (malariae)</option>
+                                    <option value="5">5. Phối hợp</option>
+                                    <option value="6">6. Dương tính - P.k (knowlesi)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">2b. Kết quả test nhanh
+                                    (RDT)</label>
+                                <select id="sr_kq_rdt" class="w-full border border-gray-300 rounded p-2 text-sm">
+                                    <option value="">-- Không thực hiện --</option>
+                                    <option value="0">0. Âm tính</option>
+                                    <option value="1">1. Dương tính - P.f</option>
+                                    <option value="2">2. Dương tính - P.v</option>
+                                    <option value="5">5. Phối hợp</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">3. Phương pháp phát hiện
+                                    <span class="text-red-500">*</span></label>
+                                <select id="sr_pp_phat_hien" class="w-full border border-gray-300 rounded p-2 text-sm">
+                                    <option value="">-- Chọn --</option>
+                                    <option value="1">1. Chủ động</option>
+                                    <option value="2">2. Thụ động</option>
+                                </select>
+                            </div>
+
+                            <!-- Hiện khi soi lam dương tính (=1) -->
+                            <div id="sr_soi_lam_extra"
+                                class="hidden md:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-4 bg-red-50 p-3 rounded border border-red-200">
+                                <div>
+                                    <label class="block text-sm font-medium text-red-800 mb-1">Có giao bào không? <span
+                                            class="text-red-500">*</span></label>
+                                    <select id="sr_co_giao_bao"
+                                        class="w-full border border-gray-300 rounded p-2 text-sm bg-white">
+                                        <option value="false">Không (false)</option>
+                                        <option value="true">Có (true)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-red-800 mb-1">Mật độ ký sinh trùng
+                                        <span class="text-red-500">*</span></label>
+                                    <input type="text" id="sr_mat_do_kst"
+                                        placeholder="VD: +, ++, +++, ++++ hoặc số lượng/µl"
+                                        class="w-full border border-gray-300 rounded p-2 text-sm bg-white">
+                                </div>
+                            </div>
+                            <div id="sr_g6pd_wrap"
+                                class="hidden md:col-span-3 bg-blue-50 p-3 rounded border border-blue-200">
+                                <label class="block text-sm font-medium text-blue-800 mb-1">Xét nghiệm G6PD (Bắt buộc
+                                    khi P.vivax) <span class="text-red-500">*</span></label>
+                                <select id="sr_xn_g6pd"
+                                    class="w-full md:w-1/3 border border-gray-300 rounded p-2 text-sm bg-white">
+                                    <option value="2">2. Không làm</option>
+                                    <option value="1">1. Có làm</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">6. Tiền sử mắc sốt rét <span
+                                        class="text-red-500">*</span></label>
+                                <select id="sr_da_tung_mac"
+                                    onchange="document.getElementById('sr_ngay_mac_wrap').classList.toggle('hidden', this.value !== '1')"
+                                    class="w-full border border-gray-300 rounded p-2 text-sm">
+                                    <option value="2">2. Chưa từng mắc</option>
+                                    <option value="1">1. Đã từng mắc</option>
+                                </select>
+                            </div>
+                            <div id="sr_ngay_mac_wrap" class="hidden">
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Ngày mắc gần nhất <span
+                                        class="text-red-500">*</span></label>
+                                <input type="date" id="sr_ngay_mac_gan_nhat"
+                                    class="w-full border border-gray-300 rounded p-2 text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">7. Phân loại ca bệnh sốt rét
+                                    <span class="text-red-500">*</span></label>
+                                <!-- Trong #sr_phan_loai_ca_benh -->
+                                <select id="sr_phan_loai_ca_benh"
+                                    class="w-full border border-gray-300 rounded p-2 text-sm">
+                                    <option value="">-- Chọn phân loại --</option>
+                                    <option value="0">0 - Nội địa</option>
+                                    <option value="1">1 - Thứ truyền</option>
+                                    <option value="2">2 - Ngoại lai xã</option>
+                                    <option value="3">3 - Ngoại lai nước khác</option>
+                                    <option value="4">4 - Tái phát xa</option>
+                                    <option value="5">5 - Ngoại lai huyện</option>
+                                    <option value="6">6 - Ngoại lai tỉnh</option>
+                                </select>
+                            </div>
+                            <div class="flex items-center pt-5">
+                                <label class="inline-flex items-center space-x-2 text-sm font-medium text-gray-700">
+                                    <input type="checkbox" id="sr_giam_sat_uong_thuoc" checked
+                                        class="rounded text-amber-600">
+                                    <span>Có giám sát uống thuốc</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- 4. Danh sách thuốc điều trị -->
+                        <div class="bg-white p-3 rounded border border-amber-200">
+                            <div class="flex justify-between items-center mb-2">
+                                <label class="text-sm font-bold text-gray-800">4. Thuốc điều trị sốt rét (Tối thiểu 1
+                                    dòng) <span class="text-red-500">*</span></label>
+                                <button type="button" onclick="window.addThuocSotRetRow()"
+                                    class="text-xs bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 rounded">+
+                                    Thêm thuốc</button>
+                            </div>
+                            <div id="sr_thuoc_list" class="space-y-2"></div>
+                        </div>
+
+                        <!-- 5. Lịch sử di chuyển dịch tễ -->
+                        <div class="bg-white p-3 rounded border border-amber-200">
+                            <div class="flex justify-between items-center mb-2">
+                                <label class="text-sm font-bold text-gray-800">5. Lịch sử di chuyển dịch tễ (14 ngày
+                                    trước khởi phát, ít
+                                    nhất 1 vùng nghi ngờ) <span class="text-red-500">*</span></label>
+                                <button type="button" onclick="window.addDichTeSotRetRow()"
+                                    class="text-xs bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 rounded">+
+                                    Thêm địa điểm</button>
+                            </div>
+                            <div id="sr_dichte_list" class="space-y-2"></div>
+                        </div>
+                    </div>
                     <!-- Bước 4 -->
                     <div id="step4" class="step-content hidden animate-[modalFadeIn_0.2s_ease-out]">
                         <h2 class="text-xl font-bold text-blue-800 mb-4 pb-2 border-b">4. Xét Nghiệm & Thời Gian</h2>
@@ -1144,55 +1339,55 @@
         });
 
         window.handleLogin = async function () {
-                const tk = document.getElementById('loginUsername').value;
-                const pass = document.getElementById('loginPassword').value;
-                const errBox = document.getElementById('loginError');
+            const tk = document.getElementById('loginUsername').value;
+            const pass = document.getElementById('loginPassword').value;
+            const errBox = document.getElementById('loginError');
 
-                errBox.classList.add('hidden');
-                errBox.innerHTML = 'Đang xử lý đăng nhập...';
-                errBox.classList.remove('text-red-600', 'bg-red-50', 'border-red-100');
-                errBox.classList.add('text-blue-600', 'bg-blue-50', 'border-blue-100');
-                errBox.classList.remove('hidden');
+            errBox.classList.add('hidden');
+            errBox.innerHTML = 'Đang xử lý đăng nhập...';
+            errBox.classList.remove('text-red-600', 'bg-red-50', 'border-red-100');
+            errBox.classList.add('text-blue-600', 'bg-blue-50', 'border-blue-100');
+            errBox.classList.remove('hidden');
 
-                try {
-                    // Lấy thông tin user dựa vào tài khoản trước
-                    const { data, error } = await supabaseClient.from('nhanvien')
-                        .select('*')
-                        .eq('tai_khoan', tk)
-                        .single();
+            try {
+                // Lấy thông tin user dựa vào tài khoản trước
+                const { data, error } = await supabaseClient.from('nhanvien')
+                    .select('*')
+                    .eq('tai_khoan', tk)
+                    .single();
 
-                    errBox.classList.remove('text-blue-600', 'bg-blue-50', 'border-blue-100');
-                    errBox.classList.add('text-red-600', 'bg-red-50', 'border-red-100');
+                errBox.classList.remove('text-blue-600', 'bg-blue-50', 'border-blue-100');
+                errBox.classList.add('text-red-600', 'bg-red-50', 'border-red-100');
 
-                    if (error || !data) {
-                        errBox.innerHTML = "Sai tài khoản hoặc mật khẩu!";
-                        return;
-                    }
-
-                    // KIỂM TRA MẬT KHẨU (Hỗ trợ cả pass cũ chưa mã hóa và pass mới Base64)
-                    let isPassValid = false;
-                    if (data.pass === pass) {
-                        isPassValid = true; // Khớp với pass cũ
-                    } else {
-                        try {
-                            if (atob(data.pass) === pass) isPassValid = true; // Khớp với pass đã mã hóa Base64
-                        } catch (e) { }
-                    }
-
-                    if (!isPassValid) {
-                        errBox.innerHTML = "Sai tài khoản hoặc mật khẩu!";
-                        return;
-                    }
-
-                    sessionStorage.setItem('userSession', JSON.stringify(data));
-                    window.location.reload();
-
-                } catch (ex) {
-                    errBox.classList.remove('text-blue-600', 'bg-blue-50', 'border-blue-100');
-                    errBox.classList.add('text-red-600', 'bg-red-50', 'border-red-100');
-                    errBox.innerHTML = "Lỗi kết nối: " + ex.message;
+                if (error || !data) {
+                    errBox.innerHTML = "Sai tài khoản hoặc mật khẩu!";
+                    return;
                 }
-            };
+
+                // KIỂM TRA MẬT KHẨU (Hỗ trợ cả pass cũ chưa mã hóa và pass mới Base64)
+                let isPassValid = false;
+                if (data.pass === pass) {
+                    isPassValid = true; // Khớp với pass cũ
+                } else {
+                    try {
+                        if (atob(data.pass) === pass) isPassValid = true; // Khớp với pass đã mã hóa Base64
+                    } catch (e) { }
+                }
+
+                if (!isPassValid) {
+                    errBox.innerHTML = "Sai tài khoản hoặc mật khẩu!";
+                    return;
+                }
+
+                sessionStorage.setItem('userSession', JSON.stringify(data));
+                window.location.reload();
+
+            } catch (ex) {
+                errBox.classList.remove('text-blue-600', 'bg-blue-50', 'border-blue-100');
+                errBox.classList.add('text-red-600', 'bg-red-50', 'border-red-100');
+                errBox.innerHTML = "Lỗi kết nối: " + ex.message;
+            }
+        };
 
         window.handleLogout = function () {
             sessionStorage.removeItem('userSession');
@@ -1224,8 +1419,8 @@
 
             // Xử lý giải mã pass hiện tại để so sánh
             let currentPassDecoded = '';
-            try { currentPassDecoded = atob(currentUser.pass); } 
-            catch(e) { currentPassDecoded = currentUser.pass; }
+            try { currentPassDecoded = atob(currentUser.pass); }
+            catch (e) { currentPassDecoded = currentUser.pass; }
 
             // 1. Kiểm tra mật khẩu cũ có khớp không
             if (oldPass !== currentPassDecoded) {
@@ -1352,73 +1547,73 @@
         };
 
         window.editUser = async function (id) {
-                window.showToast("Đang tải dữ liệu...", "success");
-                const { data, error } = await supabaseClient.from('nhanvien').select('*').eq('id', id).single();
-                if (data) {
-                    document.getElementById('userId').value = data.id;
-                    document.getElementById('userTen').value = data.ten;
-                    document.getElementById('userAcc').value = data.tai_khoan;
+            window.showToast("Đang tải dữ liệu...", "success");
+            const { data, error } = await supabaseClient.from('nhanvien').select('*').eq('id', id).single();
+            if (data) {
+                document.getElementById('userId').value = data.id;
+                document.getElementById('userTen').value = data.ten;
+                document.getElementById('userAcc').value = data.tai_khoan;
 
-                    // Giải mã an toàn cho Mật khẩu hệ thống (pass)
-                    let decodedPass = '';
-                    if (data.pass) {
-                        try { decodedPass = atob(data.pass); }
-                        catch (e) { decodedPass = data.pass; } // Nếu lỗi, lấy pass gốc chưa mã hóa
-                    }
-                    document.getElementById('userPass').value = decodedPass;
-
-                    document.getElementById('userPhone').value = data.sdt || '';
-                    document.getElementById('userEmail').value = data.email || '';
-                    document.getElementById('userKhoa').value = data.khoa || '';
-                    document.getElementById('userRole').value = data.quyen;
-                    // Thay vì dùng atob() để giải mã, bạn sửa lại đơn giản thế này:
-                    document.getElementById('userTkBtn').value = data.tk_btn || '';
-                    document.getElementById('userMkBtn').value = data.mk_btn || '';
-
-                    window.openUserModal(true);
-                } else {
-                    window.showToast("Lỗi: Không tìm thấy nhân viên!", "error");
+                // Giải mã an toàn cho Mật khẩu hệ thống (pass)
+                let decodedPass = '';
+                if (data.pass) {
+                    try { decodedPass = atob(data.pass); }
+                    catch (e) { decodedPass = data.pass; } // Nếu lỗi, lấy pass gốc chưa mã hóa
                 }
+                document.getElementById('userPass').value = decodedPass;
+
+                document.getElementById('userPhone').value = data.sdt || '';
+                document.getElementById('userEmail').value = data.email || '';
+                document.getElementById('userKhoa').value = data.khoa || '';
+                document.getElementById('userRole').value = data.quyen;
+                // Thay vì dùng atob() để giải mã, bạn sửa lại đơn giản thế này:
+                document.getElementById('userTkBtn').value = data.tk_btn || '';
+                document.getElementById('userMkBtn').value = data.mk_btn || '';
+
+                window.openUserModal(true);
+            } else {
+                window.showToast("Lỗi: Không tìm thấy nhân viên!", "error");
+            }
+        };
+
+        // === GIỮ LẠI ĐOẠN NÀY (Dòng 1335 đến 1372) ===
+        window.saveUser = async function () {
+            const form = document.getElementById('userForm');
+            if (!form.checkValidity()) {
+                form.reportValidity();
+                return;
+            }
+
+            const id = document.getElementById('userId').value;
+            const rawSysPass = document.getElementById('userPass').value; // Pass hệ thống
+            const rawMkBtn = document.getElementById('userMkBtn').value; // Pass Cổng ECDS
+
+            const payload = {
+                ten: document.getElementById('userTen').value,
+                tai_khoan: document.getElementById('userAcc').value,
+                pass: rawSysPass ? btoa(rawSysPass) : null, // (Vẫn mã hóa pass hệ thống nếu bạn muốn)
+                sdt: document.getElementById('userPhone').value,
+                email: document.getElementById('userEmail').value,
+                khoa: document.getElementById('userKhoa').value,
+                quyen: document.getElementById('userRole').value,
+
+                tk_btn: document.getElementById('userTkBtn').value || null,
+                mk_btn: rawMkBtn || null // LƯU THẲNG MẬT KHẨU GỐC KHÔNG MÃ HÓA
             };
-            
-            // === GIỮ LẠI ĐOẠN NÀY (Dòng 1335 đến 1372) ===
-                window.saveUser = async function () {
-                    const form = document.getElementById('userForm');
-                    if (!form.checkValidity()) {
-                        form.reportValidity();
-                        return;
-                    }
 
-                    const id = document.getElementById('userId').value;
-                    const rawSysPass = document.getElementById('userPass').value; // Pass hệ thống
-                    const rawMkBtn = document.getElementById('userMkBtn').value; // Pass Cổng ECDS
+            let res;
+            if (id) { res = await supabaseClient.from('nhanvien').update(payload).eq('id', id); }
+            else { res = await supabaseClient.from('nhanvien').insert([payload]); }
 
-                   const payload = {
-                        ten: document.getElementById('userTen').value,
-                        tai_khoan: document.getElementById('userAcc').value,
-                        pass: rawSysPass ? btoa(rawSysPass) : null, // (Vẫn mã hóa pass hệ thống nếu bạn muốn)
-                        sdt: document.getElementById('userPhone').value,
-                        email: document.getElementById('userEmail').value,
-                        khoa: document.getElementById('userKhoa').value,
-                        quyen: document.getElementById('userRole').value,
-
-                        tk_btn: document.getElementById('userTkBtn').value || null,
-                        mk_btn: rawMkBtn || null // LƯU THẲNG MẬT KHẨU GỐC KHÔNG MÃ HÓA
-                    };
-
-                    let res;
-                    if (id) { res = await supabaseClient.from('nhanvien').update(payload).eq('id', id); }
-                    else { res = await supabaseClient.from('nhanvien').insert([payload]); }
-
-                    if (res.error) {
-                        window.showToast("Lỗi: Tài khoản có thể đã bị trùng hoặc lỗi kết nối!", 'error');
-                        console.error(res.error);
-                    } else {
-                        window.showToast(id ? "Đã cập nhật thành công!" : "Đã tạo tài khoản mới!");
-                        window.closeUserModal();
-                        window.loadUsers();
-                    }
-                };
+            if (res.error) {
+                window.showToast("Lỗi: Tài khoản có thể đã bị trùng hoặc lỗi kết nối!", 'error');
+                console.error(res.error);
+            } else {
+                window.showToast(id ? "Đã cập nhật thành công!" : "Đã tạo tài khoản mới!");
+                window.closeUserModal();
+                window.loadUsers();
+            }
+        };
 
         window.deleteUser = async function (id) {
             const isConfirm = await window.customConfirm("Xóa nhân viên", "Cảnh báo: Hành động này không thể hoàn tác!\nBạn có chắc chắn muốn xóa nhân viên này khỏi hệ thống?");
@@ -1430,52 +1625,277 @@
         };
 
         window.fetchAllSupabaseData = async function (tableName) {
-                try {
-                    let allData = [];
-                    let limit = 1000;
-                    let from = 0;
-                    let to = limit - 1;
-                    let hasMore = true;
+            try {
+                let allData = [];
+                let limit = 1000;
+                let from = 0;
+                let to = limit - 1;
+                let hasMore = true;
 
-                    while (hasMore) {
-                        const { data, error } = await supabaseClient
-                            .from(tableName)
-                            .select('*')
-                            .range(from, to);
+                while (hasMore) {
+                    const { data, error } = await supabaseClient
+                        .from(tableName)
+                        .select('*')
+                        .range(from, to);
 
-                        if (error) {
-                            console.warn(`Lỗi tải [${tableName}]:`, error.message);
-                            return allData; // Trả về dữ liệu đã lấy được nếu xảy ra lỗi giữa chừng
-                        }
-
-                        if (data && data.length > 0) {
-                            allData = allData.concat(data);
-                            from += limit;
-                            to += limit;
-                        }
-
-                        // Nếu số dòng trả về ít hơn limit, nghĩa là đã lấy hết dữ liệu
-                        if (!data || data.length < limit) {
-                            hasMore = false;
-                        }
+                    if (error) {
+                        console.warn(`Lỗi tải [${tableName}]:`, error.message);
+                        return allData; // Trả về dữ liệu đã lấy được nếu xảy ra lỗi giữa chừng
                     }
 
-                    return allData;
-                } catch (err) {
-                    console.error("Lỗi Fetch Data:", err);
-                    return [];
-                }
-            };
+                    if (data && data.length > 0) {
+                        allData = allData.concat(data);
+                        from += limit;
+                        to += limit;
+                    }
 
+                    // Nếu số dòng trả về ít hơn limit, nghĩa là đã lấy hết dữ liệu
+                    if (!data || data.length < limit) {
+                        hasMore = false;
+                    }
+                }
+
+                return allData;
+            } catch (err) {
+                console.error("Lỗi Fetch Data:", err);
+                return [];
+            }
+        };
+        window.isMalariaICD = function (icd) {
+            if (!icd) return false;
+            const clean = icd.trim().toUpperCase();
+            return /^B5[0-4](\.|$)/.test(clean);
+        };
+
+        window.toggleMalariaMode = function (icd) {
+            const isSR = window.isMalariaICD(icd);
+            document.getElementById('malaria_section').classList.toggle('hidden', !isSR);
+
+            // Điều chỉnh bắt buộc theo bảng khác biệt THB thông thường vs Ca sốt rét
+            const diaChiInput = document.getElementById('dia_chi_chi_tiet');
+            const phanLoaiCdSelect = document.getElementById('phan_loai_chan_doan');
+            diaChiInput.required = !isSR;
+            phanLoaiCdSelect.required = !isSR;
+            document.getElementById('asterisk_dia_chi').classList.toggle('hidden', isSR);
+            document.getElementById('asterisk_phan_loai_cd').classList.toggle('hidden', isSR);
+
+            if (isSR) {
+                if (document.getElementById('sr_thuoc_list').children.length === 0) window.addThuocSotRetRow();
+                if (document.getElementById('sr_dichte_list').children.length === 0) window.addDichTeSotRetRow();
+            }
+        };
+
+        window.toggleSoiLamDuongTinh = function () {
+            const val = document.getElementById('sr_kq_soi_lam').value;
+            const isPos = val !== '' && val !== '0';
+            document.getElementById('sr_soi_lam_extra').classList.toggle('hidden', !isPos);
+            const g6pdWrap = document.getElementById('sr_g6pd_wrap');
+            if (g6pdWrap) g6pdWrap.classList.toggle('hidden', val !== '2');
+        };
+
+        window.addThuocSotRetRow = function (data = {}) {
+            const container = document.getElementById('sr_thuoc_list');
+            const row = document.createElement('div');
+            row.className = 'grid grid-cols-2 md:grid-cols-6 gap-2 items-center bg-gray-50 p-2 rounded border sr-thuoc-row';
+            row.innerHTML = `
+        <input type="text" placeholder="Mã thuốc (VD: AS)*" value="${data.maThuoc || ''}" class="sr-ma-thuoc border rounded p-1.5 text-xs">
+        <input type="text" placeholder="ĐVT (VD: VIEN)" value="${data.maDonViTinh || 'VIEN'}" class="sr-dvt border rounded p-1.5 text-xs">
+        <input type="number" step="any" placeholder="Tổng liều*" value="${data.tongLieu || ''}" class="sr-tong-lieu border rounded p-1.5 text-xs">
+        <input type="number" placeholder="Số lần/ngày*" value="${data.soLanTrenNgay || ''}" class="sr-so-lan border rounded p-1.5 text-xs">
+        <input type="number" placeholder="Số ngày ĐT*" value="${data.soNgayDieuTri || ''}" class="sr-so-ngay border rounded p-1.5 text-xs">
+        <button type="button" onclick="this.parentElement.remove()" class="text-red-600 hover:bg-red-50 rounded p-1 text-xs font-medium">Xóa</button>
+    `;
+            container.appendChild(row);
+        };
+
+        window.addDichTeSotRetRow = function (data = {}) {
+            const container = document.getElementById('sr_dichte_list');
+            const row = document.createElement('div');
+            row.className = 'grid grid-cols-1 md:grid-cols-6 gap-2 items-center bg-gray-50 p-2 rounded border sr-dichte-row';
+            row.innerHTML = `
+        <input type="date" title="Từ ngày" value="${window.formatYYYYMMDD(data.tuNgay || '')}" class="sr-dt-tungay border rounded p-1.5 text-xs">
+        <input type="date" title="Đến ngày" value="${window.formatYYYYMMDD(data.denNgay || '')}" class="sr-dt-denngay border rounded p-1.5 text-xs">
+        <select class="sr-dt-loai border rounded p-1.5 text-xs">
+            <option value="1" ${data.loaiDiaDiem == 1 ? 'selected' : ''}>1. Nơi ở/Thôn bản</option>
+            <option value="2" ${data.loaiDiaDiem == 2 ? 'selected' : ''}>2. Rẫy/Nương</option>
+            <option value="3" ${(!data.loaiDiaDiem || data.loaiDiaDiem == 3) ? 'selected' : ''}>3. Rừng/Ngủ rừng</option>
+            <option value="4" ${data.loaiDiaDiem == 4 ? 'selected' : ''}>4. Khác</option>
+        </select>
+        <input type="text" placeholder="Mã xã 5 số (VD: 20003)*" value="${data.maXaPhuong || ''}" class="sr-dt-maxa border rounded p-1.5 text-xs">
+        <input type="text" placeholder="Địa chỉ chi tiết*" value="${data.diaChiChiTiet || ''}" class="sr-dt-diachi border rounded p-1.5 text-xs">
+        <div class="flex items-center justify-between space-x-1">
+            <label class="inline-flex items-center space-x-1 text-xs text-red-700 font-medium">
+                <input type="checkbox" class="sr-dt-phoinhiem" ${data.vungNghiNgoPhoiNhiem !== false ? 'checked' : ''}>
+                <span>Vùng nghi ngờ</span>
+            </label>
+            <button type="button" onclick="this.closest('.sr-dichte-row').remove()" class="text-red-600 text-xs px-1">✕</button>
+        </div>
+    `;
+            container.appendChild(row);
+        };
+
+        window.collectAndValidateMalariaData = function (checkDateWithKhoiPhat = false) {
+            const maXaLV = document.getElementById('sr_ma_xa_noi_lam_viec').value.trim();
+            const ngayBDDT = document.getElementById('sr_ngay_bat_dau_dieu_tri').value;
+            if (!maXaLV || !ngayBDDT) {
+                window.showToast("Sốt rét: Bắt buộc chọn Xã nơi làm việc và Ngày bắt đầu điều trị!", "error");
+                return null;
+            }
+
+            // 1. Triệu chứng
+            const tcSot = document.getElementById('sr_tc_sot').checked;
+            const tcRetRun = document.getElementById('sr_tc_ret_run').checked;
+            const tcVaMoHoi = document.getElementById('sr_tc_va_mo_hoi').checked;
+            const tcKhac = document.getElementById('sr_tc_khac').checked;
+            const moTaTcKhac = document.getElementById('sr_mo_ta_tc_khac').value.trim();
+            if (!tcSot && !tcRetRun && !tcVaMoHoi && !tcKhac) {
+                window.showToast("Sốt rét: Phải chọn ít nhất 1 triệu chứng khởi phát!", "error");
+                return null;
+            }
+            if (tcKhac && !moTaTcKhac) {
+                window.showToast("Sốt rét: Vui lòng nhập mô tả triệu chứng khác!", "error");
+                return null;
+            }
+
+            // 2. Xét nghiệm
+            const kqSoiLam = document.getElementById('sr_kq_soi_lam').value;
+            const kqRdt = document.getElementById('sr_kq_rdt').value;
+            if (kqSoiLam === '' && kqRdt === '') {
+                window.showToast("Sốt rét: Phải có Kết quả soi lam hoặc Kết quả RDT!", "error");
+                return null;
+            }
+            const matDoKst = document.getElementById('sr_mat_do_kst').value.trim();
+            if (kqSoiLam !== '' && kqSoiLam !== '0' && !matDoKst) {
+                window.showToast("Sốt rét: Soi lam dương tính bắt buộc nhập Mật độ ký sinh trùng!", "error");
+                return null;
+            }
+
+            // 3 & 7. Phương pháp phát hiện & Phân loại ca bệnh
+            const ppPhatHien = document.getElementById('sr_pp_phat_hien').value;
+            const phanLoaiCa = document.getElementById('sr_phan_loai_ca_benh').value;
+            if (!ppPhatHien || phanLoaiCa === '') {
+                window.showToast("Sốt rét: Bắt buộc chọn Phương pháp phát hiện và Phân loại ca bệnh!", "error");
+                return null;
+            }
+
+            // 6. Tiền sử mắc sốt rét
+            const daTungMac = parseInt(document.getElementById('sr_da_tung_mac').value);
+            const ngayMacGanNhat = document.getElementById('sr_ngay_mac_gan_nhat').value;
+            const ngayKhoiPhat = document.getElementById('ngay_khoi_phat').value;
+            if (daTungMac === 1) {
+                if (!ngayMacGanNhat) {
+                    window.showToast("Sốt rét: Đã từng mắc sốt rét bắt buộc nhập Ngày mắc gần nhất!", "error");
+                    return null;
+                }
+                if (checkDateWithKhoiPhat && ngayKhoiPhat && new Date(ngayMacGanNhat) >= new Date(ngayKhoiPhat)) {
+                    window.showToast("Sốt rét: Ngày mắc gần nhất phải trước Ngày khởi phát!", "error");
+                    return null;
+                }
+            }
+
+            // 4. Thuốc điều trị
+            const thuocRows = document.querySelectorAll('.sr-thuoc-row');
+            const danhSachThuocSotRet = [];
+            for (let r of thuocRows) {
+                const maThuoc = r.querySelector('.sr-ma-thuoc').value.trim();
+                const maDonViTinh = r.querySelector('.sr-dvt').value.trim() || 'VIEN';
+                const tongLieu = parseFloat(r.querySelector('.sr-tong-lieu').value);
+                const soLanTrenNgay = parseInt(r.querySelector('.sr-so-lan').value);
+                const soNgayDieuTri = parseInt(r.querySelector('.sr-so-ngay').value);
+                if (!maThuoc || isNaN(tongLieu) || isNaN(soLanTrenNgay) || isNaN(soNgayDieuTri)) {
+                    window.showToast("Sốt rét: Vui lòng điền đủ Mã thuốc, Tổng liều, Số lần/ngày, Số ngày điều trị!", "error");
+                    return null;
+                }
+                danhSachThuocSotRet.push({ maThuoc, maDonViTinh, tongLieu, soLanTrenNgay, soNgayDieuTri });
+            }
+            if (danhSachThuocSotRet.length === 0) {
+                window.showToast("Sốt rét: Phải có tối thiểu 1 dòng thuốc điều trị!", "error");
+                return null;
+            }
+
+            // 5. Lịch sử di chuyển dịch tễ
+            const dtRows = document.querySelectorAll('.sr-dichte-row');
+            const lichSuDiChuyenDichTe = [];
+            for (let r of dtRows) {
+                const tuNgayRaw = r.querySelector('.sr-dt-tungay').value;
+                const denNgayRaw = r.querySelector('.sr-dt-denngay').value;
+                const loaiDiaDiem = parseInt(r.querySelector('.sr-dt-loai').value);
+                const maXaPhuong = r.querySelector('.sr-dt-maxa').value.trim().padStart(5, '0');
+                const diaChiChiTiet = r.querySelector('.sr-dt-diachi').value.trim();
+                const vungNghiNgoPhoiNhiem = r.querySelector('.sr-dt-phoinhiem').checked;
+                if (!tuNgayRaw || !denNgayRaw || !maXaPhuong || !diaChiChiTiet) {
+                    window.showToast("Sốt rét: Vui lòng điền đủ thông tin các dòng Lịch sử di chuyển dịch tễ!", "error");
+                    return null;
+                }
+                if (checkDateWithKhoiPhat && ngayKhoiPhat) {
+                    const kpTime = new Date(ngayKhoiPhat).getTime();
+                    const window14Days = kpTime - 14 * 86400000;
+                    const denTime = new Date(denNgayRaw).getTime();
+                    const tuTime = new Date(tuNgayRaw).getTime();
+                    if (tuTime > kpTime || denTime < window14Days) {
+                        window.showToast("Sốt rét: Địa điểm dịch tễ phải nằm trong 14 ngày trước Ngày khởi phát!", "error");
+                        return null;
+                    }
+                }
+                lichSuDiChuyenDichTe.push({
+                    tuNgay: window.formatDDMMYYYY(tuNgayRaw),
+                    denNgay: window.formatDDMMYYYY(denNgayRaw),
+                    loaiDiaDiem,
+                    maXaPhuong,
+                    diaChiChiTiet,
+                    vungNghiNgoPhoiNhiem
+                });
+            }
+            if (lichSuDiChuyenDichTe.length === 0 || !lichSuDiChuyenDichTe.some(x => x.vungNghiNgoPhoiNhiem)) {
+                window.showToast("Sốt rét: Tối thiểu 1 địa điểm dịch tễ và phải có ít nhất 1 địa điểm tích 'Vùng nghi ngờ'!", "error");
+                return null;
+            }
+
+            const obj = {
+                trangThaiLuu: parseInt(document.getElementById('sr_trang_thai_luu').value) || 2,
+                tenXaNoiLamViec: document.getElementById('sr_xa_lam_viec_hien_thi').value.trim(),
+                maXaNoiLamViec: maXaLV.padStart(5, '0'),
+                ngayBatDauDieuTri: window.formatDDMMYYYY(ngayBDDT),
+                trieuChungSot: tcSot,
+                trieuChungRetRun: tcRetRun,
+                trieuChungVaMoHoi: tcVaMoHoi,
+                trieuChungKhac: tcKhac,
+                phuongPhapPhatHienSotRet: parseInt(ppPhatHien),
+                coGiamSatUongThuoc: document.getElementById('sr_giam_sat_uong_thuoc').checked,
+                daTungMacSotRet: daTungMac,
+                maPhanLoaiCaBenhSotRet: phanLoaiCa,
+                danhSachThuocSotRet,
+                lichSuDiChuyenDichTe
+            };
+            if (tcKhac) obj.moTaTrieuChungKhac = moTaTcKhac;
+            if (kqSoiLam !== '') {
+                obj.ketQuaSoiLam = parseInt(kqSoiLam);
+                if (kqSoiLam !== '0') {
+                    obj.coGiaoBao = document.getElementById('sr_co_giao_bao').value === 'true';
+                    obj.matDoKySinhTrung = matDoKst;
+                }
+                if (kqSoiLam === '2' && document.getElementById('sr_xn_g6pd')) {
+                    obj.xetNghiemG6pd = parseInt(document.getElementById('sr_xn_g6pd').value) || 2;
+                }
+            }
+            if (kqRdt !== '') obj.ketQuaRdt = parseInt(kqRdt);
+            if (daTungMac === 1) obj.ngayMacGanNhat = window.formatDDMMYYYY(ngayMacGanNhat);
+
+            return obj;
+        };
         window.loadMasterData = async function () {
             try {
                 let hc = await window.fetchAllSupabaseData('dm_hanhchinh');
                 if (!hc || hc.length === 0) hc = await window.fetchAllSupabaseData('dm_hanh_chinh');
                 if (hc && hc.length > 0) {
                     const cols = Object.keys(hc[0]);
-                    const tinhCol = cols.find(c => c.toLowerCase().includes('tinh')) || cols[1] || cols[0];
-                    const xaCol = cols.find(c => c.toLowerCase().includes('xa')) || cols[2] || cols[1];
-                    danhMucHanhChinh = hc.map(item => ({ tinh: item[tinhCol], xa: item[xaCol] }));
+                    const tinhCol = cols.find(c => c.toLowerCase().includes('tinh') && !c.toLowerCase().includes('ma_')) || cols[1] || cols[0];
+                    const xaCol = cols.find(c => c.toLowerCase().includes('xa') && !c.toLowerCase().includes('ma_')) || cols[2] || cols[1];
+                    danhMucHanhChinh = hc.map(item => ({
+                        tinh: item[tinhCol],
+                        xa: item[xaCol],
+                        ma_xa: (item.ma_xa != null ? item.ma_xa : (item.STT || item.stt || '')).toString().trim().padStart(5, '0')
+                    }));
                 }
 
                 danhMucDanToc = await window.fetchAllSupabaseData('dm_dan_toc');
@@ -1620,7 +2040,6 @@
         window.validateStep = function (step) {
             const stepDiv = document.getElementById(`step${step}`);
             const requiredInputs = stepDiv.querySelectorAll('input[required], select[required], textarea[required]');
-            
             // 1. Kiểm tra các trường trống
             for (let input of requiredInputs) {
                 if (!input.value.trim() && !input.disabled) {
@@ -1638,7 +2057,7 @@
                 if (cmndInput) {
                     const cccdValue = cmndInput.value.trim();
                     const len = cccdValue.length;
-                    
+
                     // Kiểm tra độ dài: Chỉ cho phép 9, 12 hoặc 20 số
                     if (len !== 9 && len !== 12 && len !== 20) {
                         window.showToast("Lỗi: Chỉ được nhập 9 số (CMND), 12 số (CCCD) hoặc 20 số (Hộ chiếu)!", "error");
@@ -1648,7 +2067,7 @@
                         setTimeout(() => cmndInput.classList.remove('border-red-500', 'ring-red-200'), 2000);
                         return false;
                     }
-                    
+
                     // Kiểm tra chuỗi toàn số 0 
                     if (/^0+$/.test(cccdValue)) {
                         window.showToast("Lỗi: Không được nhập toàn số 0!", "error");
@@ -1686,9 +2105,21 @@
                         return false; // Chặn không cho đi tiếp hoặc lưu form
                     }
                 }
+                const ngayLayMau = document.getElementById('ngay_lay_mau').value;
+                const ngayKqXn = document.getElementById('ngay_ket_qua_xn').value;
+                if (ngayLayMau && ngayKqXn && new Date(ngayKqXn) < new Date(ngayLayMau)) {
+                    window.showToast("Lỗi: Ngày kết quả XN phải bằng hoặc sau Ngày lấy mẫu!", "error");
+                    if (step === 5 && currentStep !== 4) window.goToStep(4);
+                    document.getElementById('ngay_ket_qua_xn').focus();
+                    return false;
+                }
             }
             // --- KẾT THÚC PHẦN CODE CẦN THÊM VÀO ---
-
+            const currentIcd = document.getElementById('chan_doan_chinh').value;
+            if (window.isMalariaICD(currentIcd)) {
+                if (step === 3 && !window.collectAndValidateMalariaData(false)) return false;
+                if ((step === 4 || step === 5) && !window.collectAndValidateMalariaData(true)) return false;
+            }
             return true;
         };
 
@@ -1793,12 +2224,15 @@
                 nguoi_bao_cao_ten: document.getElementById('nguoi_bao_cao_ten').value,
                 nguoi_bao_cao_sdt: document.getElementById('nguoi_bao_cao_sdt').value,
                 nguoi_bao_cao_email: document.getElementById('nguoi_bao_cao_email').value,
+                du_lieu_sot_ret: window.isMalariaICD(document.getElementById('chan_doan_chinh').value)
+                    ? window.collectAndValidateMalariaData(true)
+                    : null,
                 thoi_gian: window.getVietnamTime()
             };
 
             const editId = sessionStorage.getItem('editReportId');
             let result;
-             // --- BẮT ĐẦU ĐOẠN CODE KIỂM TRA TRÙNG LẶP (MỐC 14 NGÀY) ---
+            // --- BẮT ĐẦU ĐOẠN CODE KIỂM TRA TRÙNG LẶP (MỐC 14 NGÀY) ---
             try {
                 // Lấy thêm các trường ngày tháng để tính khoảng cách 14 ngày
                 let checkQuery = supabaseClient.from('form_benh_truyen_nhiem')
@@ -1806,6 +2240,7 @@
 
                 if (editId) {
                     checkQuery = checkQuery.neq('id', editId); // Bỏ qua bản ghi đang sửa
+                    payload.dong_bo_ecds = 0;
                 }
 
                 const cleanName = (payload.ho_va_ten || '').trim().replace(/"/g, '');
@@ -2042,7 +2477,41 @@
             document.getElementById('dieu_tri_vaccine').dispatchEvent(new Event('change'));
             document.getElementById('lay_mau_xn').dispatchEvent(new Event('change'));
             document.getElementById('tinh_trang_hien_tai').dispatchEvent(new Event('change'));
+            window.toggleMalariaMode(data.chan_doan_chinh || '');
+            if (data.du_lieu_sot_ret) {
+                const sr = data.du_lieu_sot_ret;
+                document.getElementById('sr_trang_thai_luu').value = sr.trangThaiLuu || 2;
+                document.getElementById('sr_xa_lam_viec_hien_thi').value = sr.tenXaNoiLamViec || sr.maXaNoiLamViec || '';
+                document.getElementById('sr_ma_xa_noi_lam_viec').value = sr.maXaNoiLamViec || '';
+                document.getElementById('sr_ngay_bat_dau_dieu_tri').value = window.formatYYYYMMDD(sr.ngayBatDauDieuTri || '');
+                document.getElementById('sr_tc_sot').checked = !!sr.trieuChungSot;
+                document.getElementById('sr_tc_ret_run').checked = !!sr.trieuChungRetRun;
+                document.getElementById('sr_tc_va_mo_hoi').checked = !!sr.trieuChungVaMoHoi;
+                document.getElementById('sr_tc_khac').checked = !!sr.trieuChungKhac;
+                document.getElementById('sr_mo_ta_tc_khac_wrap').classList.toggle('hidden', !sr.trieuChungKhac);
+                document.getElementById('sr_mo_ta_tc_khac').value = sr.moTaTrieuChungKhac || '';
+                document.getElementById('sr_kq_soi_lam').value = sr.ketQuaSoiLam ?? '';
+                document.getElementById('sr_kq_rdt').value = sr.ketQuaRdt ?? '';
+                window.toggleSoiLamDuongTinh();
+                if (sr.ketQuaSoiLam != null && sr.ketQuaSoiLam != 0) {
+                    document.getElementById('sr_co_giao_bao').value = sr.coGiaoBao ? 'true' : 'false';
+                    document.getElementById('sr_mat_do_kst').value = sr.matDoKySinhTrung || '';
+                }
+                if (sr.ketQuaSoiLam == 2 && document.getElementById('sr_xn_g6pd')) {
+                    document.getElementById('sr_xn_g6pd').value = sr.xetNghiemG6pd || 2;
+                }
+                document.getElementById('sr_pp_phat_hien').value = sr.phuongPhapPhatHienSotRet || '';
+                document.getElementById('sr_da_tung_mac').value = sr.daTungMacSotRet || 2;
+                document.getElementById('sr_ngay_mac_wrap').classList.toggle('hidden', sr.daTungMacSotRet != 1);
+                document.getElementById('sr_ngay_mac_gan_nhat').value = window.formatYYYYMMDD(sr.ngayMacGanNhat || '');
+                document.getElementById('sr_phan_loai_ca_benh').value = sr.maPhanLoaiCaBenhSotRet ?? '';
+                document.getElementById('sr_giam_sat_uong_thuoc').checked = sr.coGiamSatUongThuoc !== false;
 
+                document.getElementById('sr_thuoc_list').innerHTML = '';
+                (sr.danhSachThuocSotRet || []).forEach(t => window.addThuocSotRetRow(t));
+                document.getElementById('sr_dichte_list').innerHTML = '';
+                (sr.lichSuDiChuyenDichTe || []).forEach(d => window.addDichTeSotRetRow(d));
+            }
             window.goToStep(1);
         };
 
@@ -2050,14 +2519,14 @@
             return str.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
         };
         window.getVietnamTime = function () {
-                const d = new Date();
-                const localOffset = d.getTimezoneOffset() * 60000;
-                const vnOffset = 7 * 3600000;
-                const vnTime = new Date(d.getTime() + localOffset + vnOffset);
+            const d = new Date();
+            const localOffset = d.getTimezoneOffset() * 60000;
+            const vnOffset = 7 * 3600000;
+            const vnTime = new Date(d.getTime() + localOffset + vnOffset);
 
-                const pad = (n) => n.toString().padStart(2, '0');
-                return `${vnTime.getFullYear()}-${pad(vnTime.getMonth() + 1)}-${pad(vnTime.getDate())} ${pad(vnTime.getHours())}:${pad(vnTime.getMinutes())}:${pad(vnTime.getSeconds())}`;
-            };
+            const pad = (n) => n.toString().padStart(2, '0');
+            return `${vnTime.getFullYear()}-${pad(vnTime.getMonth() + 1)}-${pad(vnTime.getDate())} ${pad(vnTime.getHours())}:${pad(vnTime.getMinutes())}:${pad(vnTime.getSeconds())}`;
+        };
         window.setupFuzzySearch = function (inputId, dropdownId, dataArrayFn, renderItemFn, onSelectFn, searchKeyFn) {
             const input = document.getElementById(inputId);
             const dropdown = document.getElementById(dropdownId);
@@ -2212,6 +2681,14 @@
                 });
             });
             layMauSelect.dispatchEvent(new Event('change'));
+            document.getElementById('loai_xn').addEventListener('change', function () {
+                const tenXnInput = document.getElementById('ten_xn_cu_the');
+                const isKhac = this.value.includes('khác') || this.value.includes('Khác');
+                tenXnInput.required = isKhac;
+                tenXnInput.parentElement.querySelector('label').innerHTML = isKhac
+                    ? 'Tên xét nghiệm cụ thể <span class="text-red-500">*</span>'
+                    : 'Tên xét nghiệm cụ thể';
+            });
 
             // CÀI ĐẶT FUZZY SEARCH (Địa chỉ, Danh mục bệnh, Nghề, Tộc...)
             const highlightText = (text, searchStr) => {
@@ -2250,7 +2727,7 @@
 
                     document.getElementById('chan_doan_hien_thi').value = tenBenh;
                     document.getElementById('chan_doan_chinh').value = item.ma_icd_chinh || item.ma_icd || item.ma_icd10 || '';
-
+                    window.toggleMalariaMode(document.getElementById('chan_doan_chinh').value);
                     const capDoInput = document.getElementById('cap_do_benh');
                     const capDoDataList = document.getElementById('danhSachCapDo');
 
@@ -2332,6 +2809,14 @@
                     document.getElementById('don_vi_chuyen_toi').value = item.ma_don_vi || item.ma || '';
                 },
                 item => item.ten_don_vi || item.ten || ''
+            );
+            window.setupFuzzySearch('sr_xa_lam_viec_hien_thi', 'srXaLamViecDropdown', () => danhMucHanhChinh,
+                (item, search) => highlightText(`${item.xa} - ${item.tinh} (${item.ma_xa})`, search),
+                item => {
+                    document.getElementById('sr_xa_lam_viec_hien_thi').value = `${item.xa} - ${item.tinh}`;
+                    document.getElementById('sr_ma_xa_noi_lam_viec').value = item.ma_xa;
+                },
+                item => `${item.xa} ${item.tinh} ${item.ma_xa}`
             );
         };
     </script>
