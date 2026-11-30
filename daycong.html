@@ -124,6 +124,13 @@
                     <input type="date" id="filterTo"
                         class="border border-gray-300 rounded p-2 focus:ring-2 focus:ring-purple-500 outline-none w-full sm:w-auto text-sm">
                 </div>
+                <div class="flex-1 min-w-[200px]">
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Tìm theo tên bệnh nhân</label>
+                    <input type="text" id="filterName" oninput="if (dataToPush.length > 0) window.renderTable()"
+                        onkeydown="if (event.key === 'Enter') window.fetchDataToPush()"
+                        placeholder="Nhập tên (bấm Enter/Lấy dữ liệu nếu tìm toàn viện)..."
+                        class="border border-gray-300 rounded p-2 focus:ring-2 focus:ring-purple-500 outline-none w-full text-sm">
+                </div>
                 <button onclick="window.fetchDataToPush()"
                     class="bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-5 rounded transition shadow-sm text-sm flex items-center">
                     <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -175,6 +182,8 @@
                             <th class="px-3 py-3 text-left font-medium text-gray-500 uppercase tracking-wider">Họ và Tên
                             </th>
                             <th class="px-3 py-3 text-left font-medium text-gray-500 uppercase tracking-wider">Mã ICD
+                            </th>
+                            <th class="px-3 py-3 text-left font-medium text-gray-500 uppercase tracking-wider">Vào viện / Ra viện
                             </th>
                             <th class="px-3 py-3 text-left font-medium text-gray-500 uppercase tracking-wider">Địa chỉ
                                 Map (Cổng API)</th>
@@ -362,104 +371,146 @@
             return cleanS1 === cleanS2;
         };
 
-        window.fetchDataToPush = async function () {
-            const fromDateInput = document.getElementById('filterFrom').value;
-            const toDateInput = document.getElementById('filterTo').value;
+        // Hàm tách YYYY-MM-DD chuẩn giờ địa phương 00:00:00 (tránh lỗi lệch 7 tiếng UTC)
+            window.parseInputDateLocal = function (ymdStr, isEndOfDay = false) {
+                if (!ymdStr) return null;
+                const p = ymdStr.split('-');
+                if (p.length !== 3) return null;
+                if (isEndOfDay) {
+                    return new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10), 23, 59, 59, 999);
+                }
+                return new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10), 0, 0, 0, 0);
+            };
 
-            if (!fromDateInput || !toDateInput) {
-                window.showToast("Vui lòng chọn đầy đủ Từ Ngày và Đến Ngày", "error");
-                return;
-            }
+            window.fetchDataToPush = async function () {
+                const fromDateInput = document.getElementById('filterFrom').value;
+                const toDateInput = document.getElementById('filterTo').value;
+                const nameInput = (document.getElementById('filterName')?.value || '').trim();
 
-            const tbody = document.getElementById('dataTableBody');
-            tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-gray-500">Đang quét dữ liệu...</td></tr>';
-            document.getElementById('btnPush').disabled = true;
-            document.getElementById('checkAll').checked = false;
-            document.getElementById('btnUnlock').classList.add('hidden');
-
-            try {
-                const { data, error } = await supabaseClient
-                    .from('form_benh_truyen_nhiem')
-                    .select('*');
-
-                if (error) throw error;
-
-                const fromTime = new Date(fromDateInput).getTime();
-                const toObj = new Date(toDateInput);
-                toObj.setHours(23, 59, 59, 999);
-                const toTime = toObj.getTime();
-
-                dataToPush = data.filter(item => {
-                    if (!item.ngay_chan_doan) return false;
-                    const itemDateObj = window.parseVietnameseDate(item.ngay_chan_doan);
-                    if (!itemDateObj) return false;
-                    const itemTime = itemDateObj.getTime();
-                    return itemTime >= fromTime && itemTime <= toTime;
-                });
-
-                window.renderTable();
-            } catch (e) {
-                tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-red-500">Lỗi: ${e.message}</td></tr>`;
-            }
-        };
-
-        window.renderTable = function () {
-            const tbody = document.getElementById('dataTableBody');
-            document.getElementById('recordCount').textContent = `${dataToPush.length} ca`;
-
-            if (dataToPush.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-gray-500 font-medium">Không tìm thấy ca bệnh nào trong khoảng thời gian này.</td></tr>';
-                document.getElementById('btnPush').disabled = true;
-                return;
-            }
-
-            document.getElementById('btnPush').disabled = false;
-            tbody.innerHTML = '';
-
-            let hasPushedItems = false;
-
-            dataToPush.forEach((row) => {
-                let previewXaCode = "Chưa nhận diện";
-                let previewTinhCode = "Chưa nhận diện";
-
-                let xaObj = dmHanhChinh.find(x =>
-                    window.safeCompare(x.xa, row.xa_phuong) &&
-                    window.safeCompare(x.tinh, row.tinh_tp)
-                );
-
-                if (xaObj) {
-                    let rawMaXa = xaObj.ma_xa != null ? xaObj.ma_xa : xaObj.stt;
-                    if (rawMaXa != null && rawMaXa.toString().trim() !== "") {
-                        previewXaCode = "Mã Xã: " + rawMaXa.toString().trim().padStart(5, '0');
-                    }
-                    let rawMaTinh = xaObj.ma_tinh;
-                    if (rawMaTinh != null && rawMaTinh.toString().trim() !== "") {
-                        previewTinhCode = "Mã Tỉnh: " + rawMaTinh.toString().trim().padStart(2, '0');
-                    }
+                // Chỉ báo lỗi khi cả Ngày lẫn Tên đều bỏ trống hoàn toàn
+                if (!fromDateInput && !toDateInput && !nameInput) {
+                    window.showToast("Vui lòng chọn Ngày hoặc nhập Tên bệnh nhân cần tìm!", "error");
+                    return;
                 }
 
-                const isPushed = row.dong_bo_ecds === 1;
-                if (isPushed) hasPushedItems = true;
+                const tbody = document.getElementById('dataTableBody');
+                tbody.innerHTML = '<tr><td colspan="7" class="text-center py-8 text-gray-500">Đang quét dữ liệu...</td></tr>';
+                document.getElementById('btnPush').disabled = true;
+                document.getElementById('checkAll').checked = false;
+                document.getElementById('btnUnlock').classList.add('hidden');
 
-                const checkboxHtml = isPushed
-                    ? `<input type="checkbox" disabled class="cb-push-locked cb-push rounded text-gray-400 bg-gray-200 cursor-not-allowed" value="${row.id}">`
-                    : `<input type="checkbox" class="cb-push rounded text-purple-600 focus:ring-purple-500" value="${row.id}" checked>`;
+                try {
+                    const data = await window.fetchAllSupabaseData('form_benh_truyen_nhiem');
 
-                const statusHtml = isPushed
-                    ? `<span id="badge-${row.id}" class="status-badge status-success">Đã đẩy</span>`
-                    : `<span id="badge-${row.id}" class="status-badge status-pending">Chờ đẩy</span>`;
+                    // Nếu người dùng không chọn ngày (chỉ tìm theo tên) -> lấy toàn bộ thời gian
+                    const hasDateFilter = Boolean(fromDateInput || toDateInput);
+                    const fromTime = fromDateInput ? window.parseInputDateLocal(fromDateInput, false).getTime() : 0;
+                    const toTime = toDateInput ? window.parseInputDateLocal(toDateInput, true).getTime() : Infinity;
 
-                const logHtml = isPushed && row.ecds_id
-                    ? `ID ECDS: ${row.ecds_id}`
-                    : `-`;
+                    dataToPush = data.filter(item => {
+                        // Nếu không lọc theo ngày -> giữ lại hết để renderTable lọc toàn bộ theo Tên
+                        if (!hasDateFilter) return true;
 
-                tbody.innerHTML += `
+                        if (!item.ngay_chan_doan) return false;
+                        const itemDateObj = window.parseVietnameseDate(item.ngay_chan_doan);
+                        if (!itemDateObj) return false;
+                        itemDateObj.setHours(0, 0, 0, 0);
+                        const itemTime = itemDateObj.getTime();
+                        return itemTime >= fromTime && itemTime <= toTime;
+                    });
+
+                    window.renderTable();
+                } catch (e) {
+                    tbody.innerHTML = `<tr><td colspan="7" class="text-center py-8 text-red-500">Lỗi: ${e.message}</td></tr>`;
+                }
+            };
+
+        window.removeAccents = function (str) {
+                if (!str) return '';
+                return str.toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+            };
+
+            window.renderTable = function () {
+                const tbody = document.getElementById('dataTableBody');
+                const nameKeyword = window.removeAccents((document.getElementById('filterName')?.value || '').trim());
+
+                // Lọc danh sách hiển thị theo tên bệnh nhân (nếu có nhập)
+                const displayList = nameKeyword
+                    ? dataToPush.filter(r => window.removeAccents(r.ho_va_ten).includes(nameKeyword))
+                    : dataToPush;
+
+                document.getElementById('recordCount').textContent = `${displayList.length} ca`;
+
+                if (displayList.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="text-center py-8 text-gray-500 font-medium">Không tìm thấy ca bệnh nào phù hợp.</td></tr>';
+                    document.getElementById('btnPush').disabled = true;
+                    return;
+                }
+
+                document.getElementById('btnPush').disabled = false;
+                tbody.innerHTML = '';
+
+                let hasPushedItems = false;
+
+                displayList.forEach((row) => {
+                    let previewXaCode = "Chưa nhận diện";
+                    let previewTinhCode = "Chưa nhận diện";
+
+                    let xaObj = dmHanhChinh.find(x =>
+                        window.safeCompare(x.xa, row.xa_phuong) &&
+                        window.safeCompare(x.tinh, row.tinh_tp)
+                    );
+
+                    if (xaObj) {
+                        let rawMaXa = xaObj.ma_xa != null ? xaObj.ma_xa : xaObj.stt;
+                        if (rawMaXa != null && rawMaXa.toString().trim() !== "") {
+                            previewXaCode = "Mã Xã: " + rawMaXa.toString().trim().padStart(5, '0');
+                        }
+                        let rawMaTinh = xaObj.ma_tinh;
+                        if (rawMaTinh != null && rawMaTinh.toString().trim() !== "") {
+                            previewTinhCode = "Mã Tỉnh: " + rawMaTinh.toString().trim().padStart(2, '0');
+                        }
+                    }
+
+                    const hasEcdsId = Boolean(row.ecds_id && row.ecds_id.toString().trim() !== "" && row.ecds_id !== "NULL");
+                    const isPushed = row.dong_bo_ecds === 1 || hasEcdsId;
+                    if (isPushed) hasPushedItems = true;
+
+                    const checkboxHtml = isPushed
+                        ? `<input type="checkbox" disabled class="cb-push-locked cb-push rounded text-gray-400 bg-gray-200 cursor-not-allowed" value="${row.id}">`
+                        : `<input type="checkbox" class="cb-push rounded text-purple-600 focus:ring-purple-500" value="${row.id}" checked>`;
+
+                    const statusHtml = isPushed
+                        ? (row.dong_bo_ecds === 0 && hasEcdsId
+                            ? `<span id="badge-${row.id}" class="status-badge status-success" title="Hồ sơ đã đẩy có ID, vừa được chỉnh sửa nội bộ">Đã đẩy (Có sửa)</span>`
+                            : `<span id="badge-${row.id}" class="status-badge status-success">Đã đẩy</span>`)
+                        : `<span id="badge-${row.id}" class="status-badge status-pending">Chờ đẩy</span>`;
+
+                    const logHtml = hasEcdsId
+                        ? `ID ECDS: ${row.ecds_id}`
+                        : `-`;
+
+                    // Hiển thị Ngày vào viện & Ngày ra viện (nếu có)
+                    const ngayVaoHtml = row.ngay_nhap_vien ? `<span class="text-gray-800 font-medium">Vào: ${row.ngay_nhap_vien}</span>` : `<span class="text-gray-400">Vào: -</span>`;
+                    const ngayRaHtml = (row.ngay_ra_vien && row.ngay_ra_vien.trim() !== "")
+                        ? `<br><span class="text-green-700 font-semibold">Ra: ${row.ngay_ra_vien}</span>`
+                        : ``;
+
+                    tbody.innerHTML += `
                     <tr class="hover:bg-gray-50 transition ${isPushed ? 'bg-gray-50 opacity-70 row-pushed' : ''}" id="row-${row.id}">
                         <td class="px-3 py-2 text-center">
                             ${checkboxHtml}
                         </td>
                         <td class="px-3 py-2 whitespace-nowrap font-medium text-gray-900">${row.ho_va_ten || ''}</td>
-                        <td class="px-3 py-2 whitespace-nowrap text-blue-600 font-mono text-xs">${row.chan_doan_chinh || ''}</td>
+                        <td class="px-3 py-2 whitespace-nowrap font-mono text-xs">
+                            <span class="text-blue-600">${row.chan_doan_chinh || ''}</span>
+                            ${/^B5[0-4](\.|$)/i.test(row.chan_doan_chinh || '')
+                            ? `<span class="ml-1 px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded text-[10px] font-sans font-bold">Sốt rét${row.du_lieu_sot_ret ? '' : ' (Thiếu DL!)'}</span>`
+                            : ''}
+                        </td>
+                        <td class="px-3 py-2 whitespace-nowrap text-xs leading-relaxed">
+                            ${ngayVaoHtml}${ngayRaHtml}
+                        </td>
                         <td class="px-3 py-2 whitespace-nowrap text-gray-500 text-xs">
                             ${row.xa_phuong} - ${row.tinh_tp}<br>
                             <span class="text-indigo-600 font-semibold">${previewTinhCode} - ${previewXaCode}</span>
@@ -467,21 +518,21 @@
                         <td class="px-3 py-2 whitespace-nowrap text-center">
                             ${statusHtml}
                         </td>
-                        <td class="px-3 py-2 text-xs ${isPushed ? 'text-green-600 font-medium' : 'text-gray-500'} truncate max-w-xs" id="log-${row.id}">${logHtml}</td>
+                        <td class="px-3 py-2 text-xs ${hasEcdsId ? 'text-green-600 font-medium' : 'text-gray-500'} truncate max-w-xs" id="log-${row.id}">${logHtml}</td>
                     </tr>
                 `;
-            });
+                });
 
-            const hasPending = dataToPush.some(r => r.dong_bo_ecds !== 1);
-            document.getElementById('checkAll').checked = hasPending;
-            document.getElementById('btnPush').disabled = !hasPending && !hasPushedItems;
+                const hasPending = displayList.some(r => !(r.dong_bo_ecds === 1 || (r.ecds_id && r.ecds_id.toString().trim() !== "" && r.ecds_id !== "NULL")));
+                document.getElementById('checkAll').checked = hasPending;
+                document.getElementById('btnPush').disabled = !hasPending && !hasPushedItems;
 
-            if (hasPushedItems) {
-                document.getElementById('btnUnlock').classList.remove('hidden');
-            } else {
-                document.getElementById('btnUnlock').classList.add('hidden');
-            }
-        };
+                if (hasPushedItems) {
+                    document.getElementById('btnUnlock').classList.remove('hidden');
+                } else {
+                    document.getElementById('btnUnlock').classList.add('hidden');
+                }
+            };
 
         window.unlockPushAgain = function () {
             const lockedCheckboxes = document.querySelectorAll('.cb-push-locked');
@@ -573,54 +624,38 @@
                 }
             }
 
-            // 5. Chuyển Tình Trạng (Gắn cứng Mã ECDS 01, 02, 03, 04)
+            // 5. Chuyển Tình Trạng (Số nguyên theo Phần 8: 0=Ngoại trú, 1=Nội trú, 2=Ra viện, 3=Tử vong, 4=Chuyển viện, 5=Khác)
             let tt = ca.tinh_trang_hien_tai || "";
-            let tinhTrangCode = "07";
-            if (tt === "Điều trị nội trú" || tt.includes("Nội")) {
-                tinhTrangCode = "01";
-            } else if (tt === "Ra viện" || tt.toLowerCase().includes("ra viện")) {
-                tinhTrangCode = "02";
-            } else if (tt === "Tử vong" || tt.toLowerCase().includes("tử vong")) {
-                tinhTrangCode = "03";
-            } else if (tt === "Chuyển viện" || tt.toLowerCase().includes("chuyển")) {
-                tinhTrangCode = "04";
-            } else if (tt === "Tình trạng khác" || tt.toLowerCase().includes("Khác")) {
-                tinhTrangCode = "05";
-            } else if (tt === "Điều trị ngoại trú" || tt.toLowerCase().includes("ngoại trú")) {
-                tinhTrangCode = "0";
-            }
+            let tinhTrangCode = 1;
+            if (tt.toLowerCase().includes("ngoại trú")) tinhTrangCode = 0;
+            else if (tt.toLowerCase().includes("nội trú") || tt.includes("Nội")) tinhTrangCode = 1;
+            else if (tt.toLowerCase().includes("ra viện")) tinhTrangCode = 2;
+            else if (tt.toLowerCase().includes("tử vong")) tinhTrangCode = 3;
+            else if (tt.toLowerCase().includes("chuyển")) tinhTrangCode = 4;
+            else if (tt.toLowerCase().includes("khác")) tinhTrangCode = 5;
 
-            // 6. Chuyển Loại Chẩn Đoán (BẮT BUỘC LÀ SỐ NGUYÊN ĐỂ MỞ KHÓA XÉT NGHIỆM)
+            // 6. Chuyển Loại Chẩn Đoán (0=Nghi ngờ, 1=Xác định PXN, 2=Có thể)
             let phanLoai = ca.phan_loai_chan_doan || "";
-            let loaiCd = 1; // Mặc định là số 1 (Xác định phòng xét nghiệm)
-            if (phanLoai.includes("Nghi ngờ(Lâm sàng)") || phanLoai.includes("Nghi ngờ")) {
-                loaiCd = 0; // Số nguyên 0
-            } else if (phanLoai.includes("Có thể")) {
-                loaiCd = 2; // Số nguyên 2
-            } else if (phanLoai.includes("Xác định") || phanLoai.includes("xét nghiệm")) {
-                loaiCd = 1; // Số nguyên 1
-            }
+            let loaiCd = 1;
+            if (phanLoai.includes("Nghi ngờ")) loaiCd = 0;
+            else if (phanLoai.includes("Có thể")) loaiCd = 2;
+            else if (phanLoai.includes("Xác định") || phanLoai.includes("xét nghiệm")) loaiCd = 1;
 
-            // 7. Hình thức điều trị
-            // Lưu ý: Cổng ECDS mới dùng Object UUID cho trường này, nhưng ta cứ truyền số để xem Proxy xử lý sao
+            // 7. Hình thức điều trị ("0"=Trạm y tế/CSYT, "1"=Tại nhà, "2"=Y tế cơ quan, "3"=Khác)
             let ht = ca.hinh_thuc_dieu_tri || "";
-            let hinhThucCode = "4";
-            if (ht.includes("Trạm y tế") || ht.includes("1")) hinhThucCode = "0"; // Sửa "3" thành số 0 (hoặc chuỗi "0")
-            else if (ht.includes("Tại nhà") || ht.includes("2")) hinhThucCode = "2";
+            let hinhThucCode = "0";
+            if (ht.includes("Tại nhà")) hinhThucCode = "1";
+            else if (ht.includes("Y tế cơ quan")) hinhThucCode = "2";
+            else if (ht.includes("Khác")) hinhThucCode = "3";
 
-            // 8. Đọc Mã Cơ sở điều trị trực tiếp từ CSDL (Sửa thành UUID của BVĐK KV Cầu Ngang theo chuẩn mới)
-            let maCoSo = "81711_BV"; // Thay vì "81711_BV"
+            // 8. Mã Cơ sở điều trị
+            let maCoSo = ca.co_so_dieu_tri || "81711_BV";
 
-            // 9. Xử lý thông tin tiêm vacxin 
-            // Mã chuẩn ECDS: 0 = Có, 1 = Không, 2 = Không rõ (Theo giao diện Web)
-            let tiemVacxinCode = 2; // Mặc định không rõ
-            if (ca.dieu_tri_vaccine && ca.dieu_tri_vaccine.includes("Có")) {
-                tiemVacxinCode = 0;
-            } else if (ca.dieu_tri_vaccine && ca.dieu_tri_vaccine.includes("Không") && !ca.dieu_tri_vaccine.includes("rõ")) {
-                tiemVacxinCode = 1;
-            }
+            // 9. Thông tin tiêm vắc xin (0=Có, 1=Không, 2=Không rõ)
+            let tiemVacxinCode = 2;
+            if (ca.dieu_tri_vaccine && ca.dieu_tri_vaccine.includes("Có")) tiemVacxinCode = 0;
+            else if (ca.dieu_tri_vaccine && ca.dieu_tri_vaccine.includes("Không") && !ca.dieu_tri_vaccine.includes("rõ")) tiemVacxinCode = 1;
 
-            // Hàm chuyển đổi TẤT CẢ các ngày bị lỗi (YYYY-MM-DD) sang chuẩn ECDS (DD/MM/YYYY)
             const toDDMMYYYY = (dateStr) => {
                 if (!dateStr) return "";
                 if (dateStr.includes("/")) return dateStr;
@@ -631,60 +666,170 @@
                 return dateStr;
             };
 
-            // KHỐI PAYLOAD HOÀN CHỈNH (ĐÃ FIX TOÀN BỘ LỖI NGÀY THÁNG VÀ XÉT NGHIỆM)
+            const cleanIcd = (ca.chan_doan_chinh || "").split(';')[0].trim().toUpperCase();
+            const existingEcdsId = (ca.ecds_id && ca.ecds_id.toString().trim() !== "") ? ca.ecds_id.toString().trim() : null;
+            const isSotRet = /^B5[0-4](\.|$)/.test(cleanIcd);
+
+            // --- NHÁNH 1: CA SỐT RÉT (B50 - B54) - ĐẶT TRƯỚC KHI TẠO PAYLOAD THƯỜNG ---
+            if (isSotRet) {
+                const sr = ca.du_lieu_sot_ret || {};
+                const hasSoiLam = sr.ketQuaSoiLam !== undefined && sr.ketQuaSoiLam !== null && sr.ketQuaSoiLam !== "";
+                const hasRdt = sr.ketQuaRdt !== undefined && sr.ketQuaRdt !== null && sr.ketQuaRdt !== "";
+
+                let malariaPayload = {
+                    ...(existingEcdsId ? { id: existingEcdsId } : {}),
+                    maIcd10Benh: cleanIcd,
+                    trangThaiLuu: existingEcdsId ? 3 : (sr.trangThaiLuu || 2),
+
+                    hoVaTen: (ca.ho_va_ten || "").replace(/\./g, ""),
+                    ngaySinh: toDDMMYYYY(ca.ngay_sinh),
+                    maGioiTinh: ca.gioi_tinh === "Nam" ? "M" : "F",
+                    maDanToc: danTocCode,
+                    maNgheNghiep: ngheCode,
+                    ...(ngheCode === "KHAC" && ca.nghe_nghiep ? { ngheNghiepKhac: ca.nghe_nghiep } : {}),
+                    noiLamViec: ca.noi_lam_viec || "",
+                    soCccdCmnd: (ca.cmnd && ca.cmnd.trim() !== "") ? ca.cmnd.trim() : "",
+                    khongCoCccdCmnd: !(ca.cmnd && ca.cmnd.trim() !== ""),
+                    soDienThoai: ca.dien_thoai || "",
+                    khongCoSoDienThoai: !(ca.dien_thoai && ca.dien_thoai.trim() !== ""),
+                    ...(age < 10 ? { tenNguoiThan: ca.ghi_chu || "Người nhà bệnh nhân" } : {}),
+
+                    maXaHienNay: xaCode,
+                    ...(ca.dia_chi_chi_tiet ? { diaChiChiTietHienNay: ca.dia_chi_chi_tiet } : {}),
+                    saoChepTuDiaChiHienNay: true,
+
+                    tinhTrangHienTai: tinhTrangCode,
+                    ngayKhoiPhat: toDDMMYYYY(ca.ngay_khoi_phat),
+                    ngayNhapVien: toDDMMYYYY(ca.ngay_nhap_vien),
+                    ...(tinhTrangCode === 2 || tinhTrangCode === 3 || tinhTrangCode === 4 ? { ngayRaVien: toDDMMYYYY(ca.ngay_ra_vien || ca.ngay_chan_doan) } : {}),
+                    ...(tinhTrangCode === 3 ? { ngayTuVong: toDDMMYYYY(ca.ngay_ra_vien || ca.ngay_chan_doan) } : {}),
+                    ...(tinhTrangCode === 2 && ca.chan_doan_ra_vien ? { chanDoanRaVien: ca.chan_doan_ra_vien } : {}),
+                    ...(tinhTrangCode === 5 && ca.tinh_trang_khac ? { moTaTinhTrangKhac: ca.tinh_trang_khac } : {}),
+
+                    hoTenNguoiBaoCao: "Trần Lê Thuý Huỳnh",
+                    soDienThoaiNguoiBaoCao: "0349545123",
+                    emailNguoiBaoCao: "bvdkcaungang@gmail.com",
+                    maDonViNguoiBaoCao: maCoSo,
+
+                    // Bộ trường Sốt rét chuẩn Phần 8
+                    maXaNoiLamViec: (sr.maXaNoiLamViec || xaCode).toString().padStart(5, '0'),
+                    ngayBatDauDieuTri: toDDMMYYYY(sr.ngayBatDauDieuTri || ca.ngay_nhap_vien),
+                    ...(ca.gioi_tinh === "Nữ" ? { dangMangThai: !!sr.dangMangThai } : {}),
+
+                    trieuChungSot: !!sr.trieuChungSot,
+                    trieuChungRetRun: !!sr.trieuChungRetRun,
+                    trieuChungVaMoHoi: !!sr.trieuChungVaMoHoi,
+                    trieuChungKhac: !!sr.trieuChungKhac,
+                    ...(sr.trieuChungKhac && sr.moTaTrieuChungKhac ? { moTaTrieuChungKhac: sr.moTaTrieuChungKhac } : {}),
+
+                    phuongPhapPhatHienSotRet: Number(sr.phuongPhapPhatHienSotRet || 2),
+                    loaiCoSoXetNghiemSotRet: 11, // 11 = Bệnh viện
+                    ...(hasSoiLam ? { ketQuaSoiLam: Number(sr.ketQuaSoiLam) } : {}),
+                    ...(hasSoiLam && Number(sr.ketQuaSoiLam) !== 0 ? {
+                        coGiaoBao: !!sr.coGiaoBao,
+                        matDoKySinhTrung: sr.matDoKySinhTrung || "+"
+                    } : {}),
+                    ...(hasSoiLam && Number(sr.ketQuaSoiLam) === 2 ? {
+                        xetNghiemG6pd: Number(sr.xetNghiemG6pd || 2)
+                    } : {}),
+                    ...(hasRdt ? { ketQuaRdt: Number(sr.ketQuaRdt) } : {}),
+
+                    coGiamSatUongThuoc: sr.coGiamSatUongThuoc !== false,
+                    daTungMacSotRet: Number(sr.daTungMacSotRet || 2),
+                    ...(sr.daTungMacSotRet == 1 && sr.ngayMacGanNhat ? { ngayMacGanNhat: toDDMMYYYY(sr.ngayMacGanNhat) } : {}),
+                    trieuChungTuongTuTrongGiaDinh: !!sr.trieuChungTuongTuTrongGiaDinh,
+                    trieuChungTuongTuNoiLamViec: !!sr.trieuChungTuongTuNoiLamViec,
+                    maPhanLoaiCaBenhSotRet: (sr.maPhanLoaiCaBenhSotRet ?? "0").toString(),
+
+                    danhSachThuocSotRet: sr.danhSachThuocSotRet || [],
+                    lichSuDiChuyenDichTe: sr.lichSuDiChuyenDichTe || []
+                };
+
+                return malariaPayload;
+            }
+
+            // --- NHÁNH 2: CA BỆNH THÔNG THƯỜNG (ĐỔ ĐẦY ĐỦ KẾT QUẢ XÉT NGHIỆM THEO PHẦN 8) ---
+            const coLayMau = Boolean(ca.lay_mau_xn && ca.lay_mau_xn.includes("Có"));
+            let xnPayload = { coLayMauXetNghiem: coLayMau };
+
+            if (coLayMau) {
+                // loaiXetNghiemChung: 0=Test nhanh, 1=Mac-elisa, 2=PCR, 3=Loại khác
+                let loaiXN = 0;
+                let loaiStr = (ca.loai_xn || "").trim().toLowerCase();
+                if (loaiStr.includes("mac") || loaiStr.includes("elisa") || loaiStr.includes("huyết thanh")) loaiXN = 1;
+                else if (loaiStr.includes("pcr")) loaiXN = 2;
+                else if (loaiStr.includes("khác")) loaiXN = 3;
+
+                // ketQuaXetNghiemChung: 0=Dương tính, 1=Âm tính, 2=Chưa có kết quả, 3=Không thực hiện
+                let kqXN = 2; // Mặc định Chưa có kết quả nếu trống
+                let kqStr = (ca.ket_qua_xn || "").trim().toLowerCase();
+                if (kqStr.includes("dương")) kqXN = 0;
+                else if (kqStr.includes("âm")) kqXN = 1;
+                else if (kqStr.includes("chưa")) kqXN = 2;
+                else if (kqStr.includes("không thực hiện")) kqXN = 3;
+
+                const ngayLayMauFormatted = toDDMMYYYY(ca.ngay_lay_mau || ca.ngay_nhap_vien);
+                const ngayTraKqFormatted = toDDMMYYYY(ca.ngay_ket_qua_xn);
+
+                xnPayload = {
+                    coLayMauXetNghiem: true,
+                    loaiXetNghiemChung: loaiXN,
+                    ketQuaXetNghiemChung: kqXN,
+                    ngayLayMau: ngayLayMauFormatted,
+                    gioLayMau: 8,
+                    phutLayMau: 0,
+                    // Bắt buộc gửi tenXetNghiem khi loaiXetNghiemChung = 3 (Loại khác), hoặc gửi kèm nếu có nhập
+                    ...(loaiXN === 3 || (ca.ten_xn_cu_the && ca.ten_xn_cu_the.trim() !== "")
+                        ? { tenXetNghiem: (ca.ten_xn_cu_the && ca.ten_xn_cu_the.trim() !== "") ? ca.ten_xn_cu_the.trim() : "Xét nghiệm khác" }
+                        : {}),
+                    // Nếu đã có ngày trả kết quả thì đổ lên kèm giờ/phút
+                    ...(ngayTraKqFormatted ? {
+                        ngayTraKetQua: ngayTraKqFormatted,
+                        gioTraKetQua: 14,
+                        phutTraKetQua: 0
+                    } : {}),
+                    ...(ca.co_so_dieu_tri ? { maDonViXetNghiem: maCoSo } : {})
+                };
+            }
+
             let resultPayload = {
-                maIcd10Benh: ca.chan_doan_chinh,
-                maPhanLoaiLamSang: ca.cap_do_benh || "",
-                trangThaiCaBenh: 1,
-                trangThaiLuu: 2,
-                hoVaTen: ca.ho_va_ten,
-                tuoi: age,
-                maGioiTinh: ca.gioi_tinh === "Nam" ? "M" : (ca.gioi_tinh === "Nữ" ? "F" : "U"),
+                ...(existingEcdsId ? { id: existingEcdsId } : {}),
+                maIcd10Benh: cleanIcd,
+                ...(ca.cap_do_benh ? { maPhanLoaiLamSang: ca.cap_do_benh } : {}),
+                trangThaiLuu: existingEcdsId ? 3 : 2,
+
+                hoVaTen: (ca.ho_va_ten || "").replace(/\./g, ""),
+                ngaySinh: toDDMMYYYY(ca.ngay_sinh),
+                maGioiTinh: ca.gioi_tinh === "Nam" ? "M" : "F",
                 maDanToc: danTocCode,
                 maNgheNghiep: ngheCode,
+                ...(ngheCode === "KHAC" && ca.nghe_nghiep ? { ngheNghiepKhac: ca.nghe_nghiep } : {}),
                 noiLamViec: ca.noi_lam_viec || "",
-                soCccdCmnd: (ca.cmnd && ca.cmnd.trim() !== "") ? ca.cmnd : "000000000000",
+                soCccdCmnd: (ca.cmnd && ca.cmnd.trim() !== "") ? ca.cmnd.trim() : "",
+                khongCoCccdCmnd: !(ca.cmnd && ca.cmnd.trim() !== ""),
                 soDienThoai: ca.dien_thoai || "",
+                khongCoSoDienThoai: !(ca.dien_thoai && ca.dien_thoai.trim() !== ""),
+                ...(age < 10 ? { tenNguoiThan: ca.ghi_chu || "Người nhà bệnh nhân" } : {}),
 
                 maXaHienNay: xaCode,
-                maTinhHienNay: tinhCode,
                 diaChiChiTietHienNay: ca.dia_chi_chi_tiet || "",
+                saoChepTuDiaChiHienNay: true,
 
                 loaiChanDoan: loaiCd,
                 tinhTrangHienTai: tinhTrangCode,
-                chanDoanRaVien: ca.chan_doan_ra_vien || "",
-
-                // 1. CHUYỂN ĐỔI TOÀN BỘ NGÀY THÁNG SANG CHUẨN DD/MM/YYYY
-                ngaySinh: toDDMMYYYY(ca.ngay_sinh),
                 ngayKhoiPhat: toDDMMYYYY(ca.ngay_khoi_phat),
                 ngayNhapVien: toDDMMYYYY(ca.ngay_nhap_vien),
-                ngayRaVien: toDDMMYYYY(ca.ngay_ra_vien),
+                ...(ca.ngay_ra_vien ? { ngayRaVien: toDDMMYYYY(ca.ngay_ra_vien) } : {}),
+                ...(tinhTrangCode === 3 ? { ngayTuVong: toDDMMYYYY(ca.ngay_ra_vien || ca.ngay_chan_doan) } : {}),
+                ...(tinhTrangCode === 2 || ca.chan_doan_ra_vien ? { chanDoanRaVien: ca.chan_doan_ra_vien || "" } : {}),
+                ...(tinhTrangCode === 5 ? { moTaTinhTrangKhac: ca.tinh_trang_khac || "Khác" } : {}),
 
                 thongTinTiemVacXin: tiemVacxinCode,
-                // 2. KHỐI XÉT NGHIỆM - CHỈ GỬI LOẠI XÉT NGHIỆM ĐỂ TEST
-                ...(() => {
-                    // Bước 1: Tính toán Loại xét nghiệm (0: Nhanh, 1: Elisa, 2: PCR)
-                    let loaiXN = 0;
-                    let loaiStr = ca.loai_xn ? ca.loai_xn.trim().toLowerCase() : "";
-                    if (loaiStr.includes("mac") || loaiStr.includes("elisa") || loaiStr.includes("huyết thanh")) loaiXN = 1;
-                    else if (loaiStr.includes("pcr")) loaiXN = 2;
+                ...(tiemVacxinCode === 0 ? { soMuiTiem: Math.max(1, parseInt(ca.so_lan_tiem) || 1) } : {}),
 
-                    // Bước 2: Trả về duy nhất Có lấy mẫu + Loại xét nghiệm
-                    return {
-                        // --- Biến chuẩn ECDS ---
-                        hasLabSample: false,
-                        labTestType: loaiXN, // CHỈ GỬI LOẠI XÉT NGHIỆM
+                // Gộp khối kết quả xét nghiệm chuẩn Phần 8
+                ...xnPayload,
 
-                        // --- Biến bọc lót Proxy ---
-                        layMauXetNghiem: 1,
-                        loaiXetNghiem: loaiXN,
-                        coLayMauXetNghiem: false
-
-                        // Đã cắt bỏ toàn bộ ngày tháng, kết quả và các trường khác theo ý bạn!
-                    };
-                })(),
-
-                // 3. THÔNG TIN NGƯỜI BÁO CÁO
                 hoTenNguoiBaoCao: "Trần Lê Thuý Huỳnh",
                 soDienThoaiNguoiBaoCao: "0349545123",
                 emailNguoiBaoCao: "bvdkcaungang@gmail.com",
@@ -695,54 +840,18 @@
                 ghiChuChung: ca.ghi_chu || "",
                 benhKemTheo: ca.chan_doan_kem_theo || ""
             };
-
-            // Nếu Chọn CÓ Tiêm Ngừa (Mã 0), mới gửi số mũi
-            if (tiemVacxinCode === 0) {
-                let soLanTiemValue = parseInt(ca.so_lan_tiem);
-                if (isNaN(soLanTiemValue) || soLanTiemValue <= 0) {
-                    soLanTiemValue = 1;
-                }
-                resultPayload.soLanTiemVacXin = soLanTiemValue;
-                resultPayload.soLanTiem = soLanTiemValue;
-                resultPayload.soMuiTiem = soLanTiemValue;
-                resultPayload.soMui = soLanTiemValue;
-                resultPayload.vaccineDoses = soLanTiemValue;
-            }
-
-            // --- XỬ LÝ CHẶT CHẼ TRƯỜNG HỢP BỆNH NHÂN CHUYỂN VIỆN ---
-            // Tình trạng 04 hoặc 4 là Chuyển viện
-            if (tinhTrangCode === "04" || tinhTrangCode === "4" || tinhTrangCode === 4) {
+                // Xử lý chuyển tuyến chuẩn Phần 8 (maCoSoChuyenTuyen)
+            if (tinhTrangCode === 4) {
                 let dvi = ca.don_vi_chuyen_toi ? ca.don_vi_chuyen_toi.trim() : "";
-
-                // Cố gắng tra cứu trong danh mục nếu nó là chữ viết tắt
-                if (dvi && !dvi.includes('_') && isNaN(dvi) && dmDonVi.length > 0) {
+                if (dvi && dmDonVi.length > 0) {
                     let matchDV = dmDonVi.find(dv =>
                         (dv.ten_don_vi && dv.ten_don_vi.toLowerCase().includes(dvi.toLowerCase())) ||
                         (dv.ten && dv.ten.toLowerCase().includes(dvi.toLowerCase())) ||
                         (dv.ma_don_vi === dvi)
                     );
-                    if (matchDV) {
-                        dvi = matchDV.ma_don_vi || matchDV.ma || dvi;
-                    }
+                    if (matchDV) dvi = matchDV.ma_don_vi || matchDV.ma || dvi;
                 }
-
-                // NẾU TÌM RA ĐƯỢC UUID TRONG DANH MỤC THÌ GÁN VÀO ĐÂY LÀ CHUẨN NHẤT
-                // Tạm thời, nếu không phải UUID thì ép sang UUID của BVĐK Tỉnh Trà Vinh (dựa trên JSON bạn gửi)
-                if (!dvi || !dvi.includes('-')) {
-                    dvi = "20022"; // UUID của BVĐK Tỉnh Trà Vinh
-                }
-
-                // VÉT CẠN: Gửi cùng lúc tất cả các tên biến, ĐẶC BIỆT THÊM BIẾN "referralFacilityId"
-                resultPayload.noiChuyenToi = dvi;
-                resultPayload.maNoiChuyenToi = dvi;
-                resultPayload.maCoSoChuyenToi = dvi;
-                resultPayload.donViChuyenToi = dvi;
-                resultPayload.maDonViChuyenToi = dvi;
-                resultPayload.noiChuyenDen = dvi;
-                resultPayload.referralFacilityId = dvi; // <-- Biến mới lấy từ JSON của ECDS
-
-                // Backup gửi thêm định dạng Object nếu API cần
-                resultPayload.referralFacility = { id: dvi };
+                resultPayload.maCoSoChuyenTuyen = dvi || "20022";
             }
 
             return resultPayload;
@@ -868,10 +977,18 @@
                                     log.className = "px-3 py-2 text-xs text-green-600 truncate";
 
                                     try {
-                                        await supabaseClient.from('form_benh_truyen_nhiem').update({
+                                        const { error: upErr } = await supabaseClient.from('form_benh_truyen_nhiem').update({
                                             dong_bo_ecds: 1,
                                             ecds_id: kq.idCaBenh
-                                        }).eq('id', domId);
+                                        }).eq('id', Number(domId));
+
+                                        if (upErr) console.error("Lỗi ghi trạng thái đồng bộ:", upErr);
+
+                                        const localRow = dataToPush.find(x => x.id.toString() === domId.toString());
+                                        if (localRow) {
+                                            localRow.dong_bo_ecds = 1;
+                                            localRow.ecds_id = kq.idCaBenh;
+                                        }
                                     } catch (updateErr) {
                                         console.error("Lỗi cập nhật DB nội bộ:", updateErr);
                                     }
