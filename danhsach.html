@@ -526,6 +526,7 @@
                     <th class="px-3 py-3 text-left font-medium text-gray-500 uppercase tracking-wider">Tình trạng</th>
                     <th class="px-3 py-3 text-left font-medium text-gray-500 uppercase tracking-wider">Khởi phát</th>
                     <th class="px-3 py-3 text-left font-medium text-gray-500 uppercase tracking-wider">Nhập viện</th>
+                    <th class="px-3 py-3 text-left font-medium text-gray-500 uppercase tracking-wider text-green-700">Ngày ra viện</th>
                     <th class="px-3 py-3 text-left font-medium text-gray-500 uppercase tracking-wider text-blue-600">Chẩn đoán</th>
                     <th class="px-3 py-3 text-left font-medium text-gray-500 uppercase tracking-wider">Thông tin xét nghiệm</th>
             `;
@@ -551,7 +552,7 @@
             thead.innerHTML = headerHtml;
 
             if (data.length === 0) {
-                const colSpan = (currentUser && currentUser.quyen === 'admin') ? 23 : 10;
+                const colSpan = (currentUser && currentUser.quyen === 'admin') ? 24 : 11;
                 tbody.innerHTML = `<tr><td colspan="${colSpan}" class="text-center py-8 text-gray-500 font-medium">Không tìm thấy ca bệnh nào phù hợp.</td></tr>`;
                 return;
             }
@@ -686,6 +687,7 @@
                         </td>
                         <td class="px-3 py-3 whitespace-nowrap ${hasTest ? 'text-red-700' : 'text-gray-600'}">${row.ngay_khoi_phat || '-'}</td>
                         <td class="px-3 py-3 whitespace-nowrap ${hasTest ? 'text-red-700' : 'text-gray-600'}">${row.ngay_nhap_vien || '-'}</td>
+                        <td class="px-3 py-3 whitespace-nowrap ${hasTest ? 'text-red-700' : 'text-green-700'} font-medium">${row.ngay_ra_vien || '-'}</td>
                         <td class="px-3 py-3 whitespace-nowrap ${hasTest ? 'text-red-800' : 'text-blue-700'} font-medium">${row.ngay_chan_doan || '-'}</td>
                         <td class="px-3 py-3 whitespace-nowrap">
                             ${hasTest ? `<span class="px-2 py-0.5 bg-red-100 text-red-700 text-xs rounded border border-red-200 inline-block font-medium">Có lấy mẫu</span>${testInfo}` : '<span class="text-gray-400 text-xs">-</span>'}
@@ -876,8 +878,34 @@
 
                     const { data, error } = await query;
                     if (error) throw error;
-                    
+
                     allDepartmentData = data || [];
+
+                    // Tự động tích và cập nhật DB nếu có ngày ra viện nhưng chưa được tích (chỉ cập nhật các dòng đang là null/chưa tích)
+                    const autoTickIds = [];
+                    allDepartmentData.forEach(item => {
+                        const hasNgayRaVien = item.ngay_ra_vien && item.ngay_ra_vien.trim() !== '';
+                        // Dùng item.ravien == null để nếu Admin chủ động bỏ tích (ravien === false) thì không bị ép tích lại, 
+                        // Hoặc dùng !item.ravien nếu muốn cứ có ngày ra viện là luôn luôn tích.
+                        if (hasNgayRaVien && !item.ravien) {
+                            item.ravien = true;
+                            autoTickIds.push(item.id);
+                        }
+                    });
+
+                    // Lưu ngầm trạng thái tự động tích lên Supabase để đồng bộ dữ liệu
+                    if (autoTickIds.length > 0) {
+                        supabaseClient
+                            .from('form_benh_truyen_nhiem')
+                            .update({ 
+                                ravien: true, 
+                                thoi_gian_cap_nhat: window.getVietnamTime() 
+                            })
+                            .in('id', autoTickIds)
+                            .then(({ error: updateErr }) => {
+                                if (updateErr) console.warn("Lỗi tự động cập nhật trạng thái ra viện:", updateErr);
+                            });
+                    }
                 } catch (e) {
                     console.error(e);
                     tbody.innerHTML = `<tr><td colspan="10" class="text-center py-8 text-red-500">Lỗi tải dữ liệu: ${e.message}</td></tr>`;
