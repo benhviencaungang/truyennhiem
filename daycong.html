@@ -149,6 +149,16 @@
                     </svg>
                     Mở khóa đẩy lại
                 </button>
+                <button id="btnClearEcdsId" onclick="window.clearSelectedEcdsId()"
+                class="bg-red-600 hover:bg-red-700 text-white font-medium py-2 px-4 rounded transition shadow-sm text-sm flex items-center"
+                title="Xoá ecds_id của các ca đang được tích chọn">
+                <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16">
+                    </path>
+                </svg>
+                Xoá ID ECDS
+            </button>
             </div>
         </div>
         <!-- Bảng dữ liệu chuẩn bị đẩy -->
@@ -534,34 +544,75 @@
                 }
             };
 
-        window.unlockPushAgain = function () {
-            const lockedCheckboxes = document.querySelectorAll('.cb-push-locked');
-            if (lockedCheckboxes.length === 0) return;
+         window.unlockPushAgain = function () {
+                    const lockedCheckboxes = document.querySelectorAll('.cb-push-locked');
+                    if (lockedCheckboxes.length === 0) return;
 
-            lockedCheckboxes.forEach(cb => {
-                cb.disabled = false;
-                cb.classList.remove('text-gray-400', 'bg-gray-200', 'cursor-not-allowed', 'cb-push-locked');
-                cb.classList.add('text-purple-600', 'focus:ring-purple-500');
-                cb.checked = false; // Đã sửa: Không tự động chọn
+                    lockedCheckboxes.forEach(cb => {
+                        cb.disabled = false;
+                        cb.classList.remove('text-gray-400', 'bg-gray-200', 'cursor-not-allowed', 'cb-push-locked');
+                        cb.classList.add('text-purple-600', 'focus:ring-purple-500');
+                        cb.checked = false; // Đã sửa: Không tự động chọn
 
-                const id = cb.value;
-                const row = document.getElementById(`row-${id}`);
-                if (row) {
-                    row.classList.remove('bg-gray-50', 'opacity-70', 'row-pushed');
-                    row.classList.add('bg-yellow-50');
+                        const id = cb.value;
+                        const row = document.getElementById(`row-${id}`);
+                        if (row) {
+                            row.classList.remove('bg-gray-50', 'opacity-70', 'row-pushed');
+                            row.classList.add('bg-yellow-50');
 
-                    const badge = document.getElementById(`badge-${id}`);
-                    if (badge) {
-                        badge.className = "status-badge status-pending";
-                        badge.innerText = "Sẵn sàng cập nhật";
+                            const badge = document.getElementById(`badge-${id}`);
+                            if (badge) {
+                                badge.className = "status-badge status-pending";
+                                badge.innerText = "Sẵn sàng cập nhật";
+                            }
+                        }
+                    });
+                    document.getElementById('checkAll').checked = false;
+                    document.getElementById('btnPush').disabled = false;
+                    window.showToast("Đã mở khóa các ca bệnh! Bạn có thể chọn và đẩy lại để cập nhật lên Cổng ECDS.", "success");
+                };
+                window.clearSelectedEcdsId = async function () {
+            // Lấy các ca đang được tích chọn trên bảng
+            const checkedBoxes = Array.from(document.querySelectorAll('.cb-push:checked'));
+            if (checkedBoxes.length === 0) {
+                window.showToast("Vui lòng tích chọn ít nhất 1 ca cần xoá phản hồi! (Nếu ca đang bị khoá mờ, hãy bấm 'Mở khóa đẩy lại' trước)", "error");
+                return;
+            }
+
+            const idsToDelete = checkedBoxes.map(cb => Number(cb.value));
+
+            if (!confirm(`Bạn có chắc chắn muốn xoá mã phản hồi (ecds_id) của ${idsToDelete.length} ca đã chọn?\nSau khi xoá, ca bệnh sẽ trở về trạng thái "Chờ đẩy" như mới.`)) {
+                return;
+            }
+
+            try {
+                // Cập nhật ecds_id = null và dong_bo_ecds = 0 trên Supabase
+                const { error } = await supabaseClient
+                    .from('form_benh_truyen_nhiem')
+                    .update({
+                        ecds_id: null,
+                        dong_bo_ecds: 0,
+                        thoi_gian_cap_nhat: window.getVietnamTime()
+                    })
+                    .in('id', idsToDelete);
+
+                if (error) throw error;
+
+                // Đồng bộ lại mảng dữ liệu local trên trình duyệt
+                dataToPush.forEach(row => {
+                    if (idsToDelete.includes(Number(row.id))) {
+                        row.ecds_id = null;
+                        row.dong_bo_ecds = 0;
                     }
-                }
-            });
-            document.getElementById('checkAll').checked = false;
-            document.getElementById('btnPush').disabled = false;
-            window.showToast("Đã mở khóa các ca bệnh! Bạn có thể chọn và đẩy lại để cập nhật lên Cổng ECDS.", "success");
-        };
+                });
 
+                window.showToast(`Đã xoá ecds_id cho ${idsToDelete.length} ca thành công!`, "success");
+                window.renderTable();
+            } catch (err) {
+                console.error("Lỗi xoá ecds_id:", err);
+                window.showToast("Lỗi khi xoá phản hồi: " + err.message, "error");
+            }
+        };
         window.toggleCheckAll = function () {
             const isChecked = document.getElementById('checkAll').checked;
             document.querySelectorAll('.cb-push:not([disabled])').forEach(cb => cb.checked = isChecked);
