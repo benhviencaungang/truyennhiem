@@ -884,7 +884,7 @@
                                 <select id="hinh_thuc_dieu_tri"
                                     class="w-full md:w-1/2 border border-gray-300 rounded p-2 focus:ring-2 focus:ring-blue-500 outline-none">
                                     <option value="">-- Chọn hình thức --</option>
-                                    <option value="Trạm y tế">1. Trạm y tế</option>
+                                    <option value="Trạm y tế">1. Cơ sở y tế</option>
                                     <option value="Tại nhà">2. Tại nhà</option>
                                     <option value="Y tế cơ quan">3. Y tế cơ quan</option>
                                     <option value="Khác">4. Khác</option>
@@ -1712,26 +1712,77 @@
             const container = document.getElementById('sr_dichte_list');
             const row = document.createElement('div');
             row.className = 'grid grid-cols-1 md:grid-cols-6 gap-2 items-center bg-gray-50 p-2 rounded border sr-dichte-row';
+
+            // Tạo ID ngẫu nhiên duy nhất để gắn Fuzzy Search cho từng dòng thêm mới
+            const uid = 'dt_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+            const inputHienThiId = `sr_dt_xa_hien_thi_${uid}`;
+            const dropdownId = `sr_dt_xa_dropdown_${uid}`;
+
+            // Tự động ánh xạ tên Xã - Tỉnh nếu đã có sẵn mã xã (dùng khi bấm Sửa ca bệnh)
+            let tenXaHienThi = data.tenXaPhuong || '';
+            const savedMaXa = data.maXaPhuong ? data.maXaPhuong.toString().trim().padStart(5, '0') : '';
+            if (!tenXaHienThi && savedMaXa && danhMucHanhChinh.length > 0) {
+                const foundXa = danhMucHanhChinh.find(x => x.ma_xa === savedMaXa);
+                if (foundXa) {
+                    tenXaHienThi = `${foundXa.xa} - ${foundXa.tinh}`;
+                } else {
+                    tenXaHienThi = savedMaXa;
+                }
+            }
+
             row.innerHTML = `
-        <input type="date" title="Từ ngày" value="${window.formatYYYYMMDD(data.tuNgay || '')}" class="sr-dt-tungay border rounded p-1.5 text-xs">
-        <input type="date" title="Đến ngày" value="${window.formatYYYYMMDD(data.denNgay || '')}" class="sr-dt-denngay border rounded p-1.5 text-xs">
-        <select class="sr-dt-loai border rounded p-1.5 text-xs">
-            <option value="1" ${data.loaiDiaDiem == 1 ? 'selected' : ''}>1. Nơi ở/Thôn bản</option>
-            <option value="2" ${data.loaiDiaDiem == 2 ? 'selected' : ''}>2. Rẫy/Nương</option>
-            <option value="3" ${(!data.loaiDiaDiem || data.loaiDiaDiem == 3) ? 'selected' : ''}>3. Rừng/Ngủ rừng</option>
-            <option value="4" ${data.loaiDiaDiem == 4 ? 'selected' : ''}>4. Khác</option>
-        </select>
-        <input type="text" placeholder="Mã xã 5 số (VD: 20003)*" value="${data.maXaPhuong || ''}" class="sr-dt-maxa border rounded p-1.5 text-xs">
-        <input type="text" placeholder="Địa chỉ chi tiết*" value="${data.diaChiChiTiet || ''}" class="sr-dt-diachi border rounded p-1.5 text-xs">
-        <div class="flex items-center justify-between space-x-1">
-            <label class="inline-flex items-center space-x-1 text-xs text-red-700 font-medium">
-                <input type="checkbox" class="sr-dt-phoinhiem" ${data.vungNghiNgoPhoiNhiem !== false ? 'checked' : ''}>
-                <span>Vùng nghi ngờ</span>
-            </label>
-            <button type="button" onclick="this.closest('.sr-dichte-row').remove()" class="text-red-600 text-xs px-1">✕</button>
-        </div>
-    `;
+                <input type="date" title="Từ ngày" value="${window.formatYYYYMMDD(data.tuNgay || '')}" class="sr-dt-tungay border rounded p-1.5 text-xs bg-white">
+                <input type="date" title="Đến ngày" value="${window.formatYYYYMMDD(data.denNgay || '')}" class="sr-dt-denngay border rounded p-1.5 text-xs bg-white">
+                <select class="sr-dt-loai border rounded p-1.5 text-xs bg-white">
+                    <option value="1" ${data.loaiDiaDiem == 1 ? 'selected' : ''}>1. Nơi ở/Thôn bản</option>
+                    <option value="2" ${data.loaiDiaDiem == 2 ? 'selected' : ''}>2. Rẫy/Nương</option>
+                    <option value="3" ${(!data.loaiDiaDiem || data.loaiDiaDiem == 3) ? 'selected' : ''}>3. Rừng/Ngủ rừng</option>
+                    <option value="4" ${data.loaiDiaDiem == 4 ? 'selected' : ''}>4. Khác</option>
+                </select>
+                <div class="relative">
+                    <input type="text" id="${inputHienThiId}" autocomplete="off"
+                        placeholder="Tìm Xã/Phường - Tỉnh*" value="${tenXaHienThi}"
+                        class="sr-dt-tenxa w-full border rounded p-1.5 text-xs bg-white focus:ring-1 focus:ring-amber-500 outline-none">
+                    <div id="${dropdownId}" class="dropdown-list text-xs"></div>
+                    <input type="hidden" value="${savedMaXa}" class="sr-dt-maxa">
+                </div>
+                <input type="text" placeholder="Địa chỉ chi tiết*" value="${data.diaChiChiTiet || ''}" class="sr-dt-diachi border rounded p-1.5 text-xs bg-white">
+                <div class="flex items-center justify-between space-x-1">
+                    <label class="inline-flex items-center space-x-1 text-xs text-red-700 font-medium">
+                        <input type="checkbox" class="sr-dt-phoinhiem" ${data.vungNghiNgoPhoiNhiem !== false ? 'checked' : ''}>
+                        <span>Vùng nghi ngờ</span>
+                    </label>
+                    <button type="button" onclick="this.closest('.sr-dichte-row').remove()" class="text-red-600 text-xs px-1">✕</button>
+                </div>
+            `;
             container.appendChild(row);
+
+            const inputEl = document.getElementById(inputHienThiId);
+            const hiddenEl = row.querySelector('.sr-dt-maxa');
+
+            // Xoá mã ẩn nếu người dùng xoá trắng hoặc sửa lại chữ mà chưa chọn trong danh sách
+            inputEl.addEventListener('input', () => {
+                hiddenEl.value = '';
+            });
+
+            // Kích hoạt tìm kiếm toàn bộ danh mục hành chính (gõ tên xã, tên tỉnh hoặc mã xã đều ra)
+            const highlightLocal = (text, searchStr) => {
+                if (!searchStr || !text) return text;
+                const escaped = searchStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                return text.replace(new RegExp(`(${escaped})`, "gi"), "<span class='bg-yellow-200 font-medium'>$1</span>");
+            };
+
+            window.setupFuzzySearch(
+                inputHienThiId,
+                dropdownId,
+                () => danhMucHanhChinh,
+                (item, search) => highlightLocal(`${item.xa} - ${item.tinh} (${item.ma_xa})`, search),
+                item => {
+                    inputEl.value = `${item.xa} - ${item.tinh}`;
+                    hiddenEl.value = item.ma_xa; // Lưu mã xã 5 số vào ô ẩn
+                },
+                item => `${item.xa} ${item.tinh} ${item.ma_xa}`
+            );
         };
 
         window.collectAndValidateMalariaData = function (checkDateWithKhoiPhat = false) {
@@ -1820,13 +1871,15 @@
                 const tuNgayRaw = r.querySelector('.sr-dt-tungay').value;
                 const denNgayRaw = r.querySelector('.sr-dt-denngay').value;
                 const loaiDiaDiem = parseInt(r.querySelector('.sr-dt-loai').value);
-                const maXaPhuong = r.querySelector('.sr-dt-maxa').value.trim().padStart(5, '0');
+                const rawMaXa = r.querySelector('.sr-dt-maxa').value.trim();
+                const tenXaPhuong = r.querySelector('.sr-dt-tenxa') ? r.querySelector('.sr-dt-tenxa').value.trim() : '';
                 const diaChiChiTiet = r.querySelector('.sr-dt-diachi').value.trim();
                 const vungNghiNgoPhoiNhiem = r.querySelector('.sr-dt-phoinhiem').checked;
-                if (!tuNgayRaw || !denNgayRaw || !maXaPhuong || !diaChiChiTiet) {
-                    window.showToast("Sốt rét: Vui lòng điền đủ thông tin các dòng Lịch sử di chuyển dịch tễ!", "error");
+                if (!tuNgayRaw || !denNgayRaw || !rawMaXa || !diaChiChiTiet) {
+                    window.showToast("Sốt rét: Vui lòng điền đủ ngày, chọn đúng Xã/Phường từ danh mục và nhập Địa chỉ chi tiết ở Lịch sử dịch tễ!", "error");
                     return null;
                 }
+                const maXaPhuong = rawMaXa.padStart(5, '0');
                 if (checkDateWithKhoiPhat && ngayKhoiPhat) {
                     const kpTime = new Date(ngayKhoiPhat).getTime();
                     const window14Days = kpTime - 14 * 86400000;
@@ -1842,6 +1895,7 @@
                     denNgay: window.formatDDMMYYYY(denNgayRaw),
                     loaiDiaDiem,
                     maXaPhuong,
+                    tenXaPhuong,
                     diaChiChiTiet,
                     vungNghiNgoPhoiNhiem
                 });
