@@ -282,7 +282,7 @@
             return null;
         };
 
-        window.fetchAllSupabaseData = async function (tableName) {
+        window.fetchAllSupabaseData = async function (tableName, orderCol = null) {
             let allData = [];
             let from = 0;
             const limit = 1000;
@@ -291,10 +291,10 @@
 
             try {
                 while (hasMore) {
-                    const { data, error } = await supabaseClient
-                        .from(tableName)
-                        .select('*')
-                        .range(from, to);
+                    let query = supabaseClient.from(tableName).select('*');
+                    // Bảng > 1000 dòng phải sắp xếp cố định, nếu không các trang có thể trùng/sót dòng
+                    if (orderCol) query = query.order(orderCol, { ascending: true });
+                    const { data, error } = await query.range(from, to);
 
                     if (error) {
                         console.warn(`Lỗi tải [${tableName}]:`, error.message);
@@ -324,9 +324,7 @@
 
         window.loadMasterData = async function () {
             try {
-                let resDT = await window.fetchAllSupabaseData('dm_dan_toc');
-                if (!resDT || resDT.length === 0) resDT = await window.fetchAllSupabaseData('dm_dantoc');
-                dmDanToc = resDT;
+                dmDanToc = await window.fetchAllSupabaseData('dm_dan_toc', 'ma_dan_toc');
 
                 let resNN = await window.fetchAllSupabaseData('dm_nghe_nghiep');
                 if (!resNN || resNN.length === 0) resNN = await window.fetchAllSupabaseData('dm_nghenghiep');
@@ -352,9 +350,11 @@
                 }
 
                 // Tải danh mục đơn vị để đối chiếu mã bệnh viện khi đẩy dữ liệu cũ
-                let resDV = await window.fetchAllSupabaseData('dm_donvi');
-                if (!resDV || resDV.length === 0) resDV = await window.fetchAllSupabaseData('dm_don_vi');
-                dmDonVi = resDV || [];
+                dmDonVi = await window.fetchAllSupabaseData('dm_donvi', 'ma_don_vi');
+
+                if (dmDanToc.length === 0 || dmDonVi.length === 0) {
+                    window.showToast("Chưa tải được danh mục dân tộc/đơn vị. Vui lòng tải lại trang trước khi đẩy!", "error");
+                }
 
             } catch (e) {
                 console.error("Lỗi tải danh mục:", e);
@@ -618,23 +618,49 @@
             document.querySelectorAll('.cb-push:not([disabled])').forEach(cb => cb.checked = isChecked);
         };
 
-        window.mapToEcdsFormat = function (ca) {
-            // 1. Ánh xạ Dân Tộc (Đảm bảo chép ĐÚNG và ĐỦ đoạn này)
-            let danTocCode = "1"; // Mặc định là Kinh (Mã 1 theo chuẩn ECDS)
-            let dtObj = dmDanToc.find(x => window.safeCompare(x.ten_dan_toc || x.ten, ca.dan_toc));
-            if (dtObj) {
-                let tenDanTocLowerCase = ca.dan_toc.trim().toLowerCase();
-                if (tenDanTocLowerCase === "kinh") {
-                    danTocCode = "1";
-                } else if (tenDanTocLowerCase === "khmer" || tenDanTocLowerCase === "khme") {
-                    danTocCode = "58"; // Cổng ECDS dùng mã 58 cho Khmer
-                } else if (tenDanTocLowerCase === "hoa") {
-                    danTocCode = "20";
-                } else {
-                    let code = dtObj.ma_dan_toc || dtObj.ma || dtObj.stt || dtObj.STT;
-                    if (code) danTocCode = code.toString();
-                }
+        // Tìm dân tộc trong danh mục mới (dm_dan_toc: ma_dan_toc, ten_dan_toc), bỏ qua hoa/thường, khoảng trắng, dấu nháy
+        window.chuanHoaDanToc = function (str) {
+            const s = (str || '').toString().normalize('NFC').toLowerCase().replace(/[\s'’‘`\-]+/g, '');
+            const tenKhac = { 'khme': 'khmer', 'khơme': 'khmer', 'giáy': 'giấy', 'hmông': 'mông', 'stiêng': 'xtiêng', 'thủy': 'thuỷ' };
+            return tenKhac[s] || s;
+        };
+        window.timDanToc = function (ten, danhMuc) {
+            const s = window.chuanHoaDanToc(ten);
+            if (!s) return null;
+            return (danhMuc || []).find(x => window.chuanHoaDanToc(x.ten_dan_toc) === s) || null;
+        };
+
+        // Trả về mã dân tộc của cổng ECDS. Không nhận diện được thì báo lỗi, không tự gán mã khác.
+        window.layMaDanToc = function (ten) {
+            if (!ten || !ten.toString().trim()) return "1"; // Để trống: mặc định Kinh (giữ như cũ)
+            if (dmDanToc.length === 0) throw new Error("Chưa tải được danh mục dân tộc, hãy tải lại trang");
+            const dt = window.timDanToc(ten, dmDanToc);
+            if (!dt || dt.ma_dan_toc == null) throw new Error(`Dân tộc "${ten}" không có trong danh mục cổng, hãy sửa ca bệnh và chọn lại`);
+            return dt.ma_dan_toc.toString();
+        };
+
+        // Trả về mã đơn vị chuyển tới. Chỉ nhận đúng mã, hoặc đúng tên khi tên đó là duy nhất.
+        window.layMaDonViChuyenToi = function (giaTri) {
+            const v = (giaTri || '').toString().normalize('NFC').trim();
+            if (!v) throw new Error("Ca chuyển viện chưa có Đơn vị chuyển tới");
+            if (dmDonVi.length === 0) throw new Error("Chưa tải được danh mục đơn vị, hãy tải lại trang");
+
+            const theoMa = dmDonVi.find(dv => dv.ma_don_vi === v);
+            if (theoMa) {
+                if (theoMa.da_huy) throw new Error(`Đơn vị chuyển tới "${theoMa.ten_don_vi}" (${v}) đã bị hủy trên cổng, hãy chọn đơn vị khác`);
+                return theoMa.ma_don_vi;
             }
+            const gon = s => (s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+            const theoTen = dmDonVi.filter(dv => !dv.da_huy && gon(dv.ten_don_vi) === gon(v));
+            if (theoTen.length === 1) return theoTen[0].ma_don_vi;
+            throw new Error(theoTen.length > 1
+                ? `Có ${theoTen.length} đơn vị cùng tên "${v}", hãy sửa ca bệnh và chọn lại đúng đơn vị`
+                : `Đơn vị chuyển tới "${v}" không có trong danh mục cổng, hãy sửa ca bệnh và chọn lại`);
+        };
+
+        window.mapToEcdsFormat = function (ca) {
+            // 1. Ánh xạ Dân Tộc: lấy thẳng ma_dan_toc từ danh mục cổng (Kinh = 1, Hoa = 20, Khmer = 58, Chăm = 64...)
+            const danTocCode = window.layMaDanToc(ca.dan_toc);
 
             // 2. Ánh xạ Nghề Nghiệp
             let ngheCode = "KHAC";
@@ -893,16 +919,7 @@
             };
                 // Xử lý chuyển tuyến chuẩn Phần 8 (maCoSoChuyenTuyen)
             if (tinhTrangCode === 4) {
-                let dvi = ca.don_vi_chuyen_toi ? ca.don_vi_chuyen_toi.trim() : "";
-                if (dvi && dmDonVi.length > 0) {
-                    let matchDV = dmDonVi.find(dv =>
-                        (dv.ten_don_vi && dv.ten_don_vi.toLowerCase().includes(dvi.toLowerCase())) ||
-                        (dv.ten && dv.ten.toLowerCase().includes(dvi.toLowerCase())) ||
-                        (dv.ma_don_vi === dvi)
-                    );
-                    if (matchDV) dvi = matchDV.ma_don_vi || matchDV.ma || dvi;
-                }
-                resultPayload.maCoSoChuyenTuyen = dvi || "20022";
+                resultPayload.maCoSoChuyenTuyen = window.layMaDonViChuyenToi(ca.don_vi_chuyen_toi);
             }
 
             return resultPayload;
@@ -969,6 +986,12 @@
 
                 let payloadBatch = [];
                 let rowMapping = [];
+                let loiDanhMuc = []; // Ca bị giữ lại vì sai danh mục, không gửi lên cổng
+                const hienLoiDanhMuc = () => {
+                    if (loiDanhMuc.length === 0) return;
+                    document.getElementById('errorList').innerHTML = loiDanhMuc.join('');
+                    document.getElementById('errorModal').classList.remove('hidden');
+                };
 
                 checkedBoxes.forEach(cb => {
                     // Kiểm tra loại bỏ an toàn: Tuyệt đối không cho phép đẩy các ca bị khoá
@@ -979,16 +1002,35 @@
                     const id = cb.value;
                     const ca = dataToPush.find(x => x.id.toString() === id);
                     if (ca) {
-                        document.getElementById(`badge-${id}`).className = "status-badge status-pushing";
-                        document.getElementById(`badge-${id}`).innerText = "Đang đẩy...";
+                        const badge = document.getElementById(`badge-${id}`);
+                        let payloadCa;
+                        try {
+                            payloadCa = window.mapToEcdsFormat(ca);
+                        } catch (mapErr) {
+                            badge.className = "status-badge status-error";
+                            badge.innerText = "Sai danh mục";
+                            const log = document.getElementById(`log-${id}`);
+                            log.innerText = mapErr.message;
+                            log.className = "px-3 py-2 text-xs text-red-600 truncate max-w-xs";
+                            const li = document.createElement('li');
+                            li.className = "bg-white p-3 rounded shadow-sm border border-red-100";
+                            li.textContent = `${ca.ho_va_ten || 'Không rõ tên'}: ${mapErr.message}`;
+                            loiDanhMuc.push(li.outerHTML);
+                            return;
+                        }
+                        badge.className = "status-badge status-pushing";
+                        badge.innerText = "Đang đẩy...";
 
-                        payloadBatch.push(window.mapToEcdsFormat(ca));
+                        payloadBatch.push(payloadCa);
                         rowMapping.push(id);
                     }
                 });
 
                 if (payloadBatch.length === 0) {
-                    window.showToast("Không có ca bệnh hợp lệ nào để đẩy (các ca đã đẩy thành công bị loại bỏ an toàn).", "error");
+                    window.showToast(loiDanhMuc.length > 0
+                        ? `Chưa đẩy ca nào: ${loiDanhMuc.length} ca sai danh mục, cần sửa trước.`
+                        : "Không có ca bệnh hợp lệ nào để đẩy (các ca đã đẩy thành công bị loại bỏ an toàn).", "error");
+                    hienLoiDanhMuc();
                     btnPush.disabled = false;
                     btnPush.innerHTML = "BẮT ĐẦU ĐẨY LÊN CỔNG";
                     return;
@@ -1010,10 +1052,10 @@
                     if (pushRes.error) throw new Error(pushRes.error.message || "Lỗi gọi Function proxy");
 
                     const pushData = pushRes.data;
-                    let dsLoi = []; // Khởi tạo mảng gom lỗi để hiển thị và ghi log
+                    let dsLoi = [...loiDanhMuc]; // Khởi tạo mảng gom lỗi để hiển thị và ghi log
 
                     if (pushData && pushData.thanhCong) {
-                        window.showToast(`Đã đẩy xong. Thành công: ${pushData.duLieu.soThanhCong}, Lỗi: ${pushData.duLieu.soLoi}`);
+                        window.showToast(`Đã đẩy xong. Thành công: ${pushData.duLieu.soThanhCong}, Lỗi: ${pushData.duLieu.soLoi}${loiDanhMuc.length > 0 ? `, Chưa gửi do sai danh mục: ${loiDanhMuc.length}` : ''}`);
 
                         if (pushData.duLieu.chiTiet) {
                             for (const kq of pushData.duLieu.chiTiet) {
@@ -1093,8 +1135,7 @@
                         const thongDiepLoi = pushData?.thongDiep || "Unknown Error";
                         window.showToast("Lỗi đẩy dữ liệu: " + thongDiepLoi, "error");
 
-                        checkedBoxes.forEach(cb => {
-                            const id = cb.value;
+                        rowMapping.forEach(id => {
                             document.getElementById(`badge-${id}`).className = "status-badge status-error";
                             document.getElementById(`badge-${id}`).innerText = "Thất bại";
 
@@ -1121,6 +1162,7 @@
                 } catch (err) {
                     console.error(err);
                     window.showToast("Lỗi trong quá trình gửi Batch: " + err.message, "error");
+                    hienLoiDanhMuc();
 
                     // GHI LOG: TRƯỜNG HỢP LỖI NGOẠI LỆ (Catch error)
                     await supabaseClient.from('log_day_cong').insert([{
