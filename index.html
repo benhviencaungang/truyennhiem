@@ -1235,7 +1235,8 @@
         let danhMucNgheNghiep = [];
         let danhMucBenh = [];
         let danhSachXaCuaTinh = [];
-        let danhMucDonVi = [];
+        let danhMucDonVi = []; // Toàn bộ, gồm cả đơn vị đã hủy (để hiện tên ở ca cũ)
+        let danhMucDonViChon = []; // Đơn vị còn hoạt động, dùng cho ô chọn
 
         window.showToast = function (message, type = 'success') {
             const toast = document.getElementById('toast');
@@ -1624,7 +1625,7 @@
             }
         };
 
-        window.fetchAllSupabaseData = async function (tableName) {
+        window.fetchAllSupabaseData = async function (tableName, orderCol = null) {
             try {
                 let allData = [];
                 let limit = 1000;
@@ -1633,10 +1634,10 @@
                 let hasMore = true;
 
                 while (hasMore) {
-                    const { data, error } = await supabaseClient
-                        .from(tableName)
-                        .select('*')
-                        .range(from, to);
+                    let query = supabaseClient.from(tableName).select('*');
+                    // Bảng > 1000 dòng phải sắp xếp cố định, nếu không các trang có thể trùng/sót dòng
+                    if (orderCol) query = query.order(orderCol, { ascending: true });
+                    const { data, error } = await query.range(from, to);
 
                     if (error) {
                         console.warn(`Lỗi tải [${tableName}]:`, error.message);
@@ -1952,8 +1953,7 @@
                     }));
                 }
 
-                danhMucDanToc = await window.fetchAllSupabaseData('dm_dan_toc');
-                if (!danhMucDanToc || danhMucDanToc.length === 0) danhMucDanToc = await window.fetchAllSupabaseData('dm_dantoc');
+                danhMucDanToc = await window.fetchAllSupabaseData('dm_dan_toc', 'ma_dan_toc');
 
                 danhMucNgheNghiep = await window.fetchAllSupabaseData('dm_nghe_nghiep');
                 if (!danhMucNgheNghiep || danhMucNgheNghiep.length === 0) danhMucNgheNghiep = await window.fetchAllSupabaseData('dm_nghenghiep');
@@ -1961,7 +1961,11 @@
                 danhMucBenh = await window.fetchAllSupabaseData('dm_benh_truyen_nhiem');
                 if (!danhMucBenh || danhMucBenh.length === 0) danhMucBenh = await window.fetchAllSupabaseData('dm_benhtruyennhiem');
 
-                danhMucDonVi = await window.fetchAllSupabaseData('dm_donvi');
+                danhMucDonVi = await window.fetchAllSupabaseData('dm_donvi', 'ma_don_vi');
+                // Bệnh viện xếp trước trạm y tế/phòng khám, trong đó tỉnh Vĩnh Long (86) lên đầu
+                const hang = dv => (dv.la_benh_vien ? 0 : 2) + (dv.ma_tinh === '86' ? 0 : 1);
+                danhMucDonViChon = danhMucDonVi.filter(dv => !dv.da_huy)
+                    .sort((a, b) => hang(a) - hang(b) || a.ten_don_vi.localeCompare(b.ten_don_vi, 'vi'));
 
             } catch (error) {
                 window.showToast("Có lỗi khi tải danh mục gốc", "error");
@@ -2091,6 +2095,29 @@
             return null;
         };
 
+        // Tìm dân tộc trong danh mục mới (dm_dan_toc: ma_dan_toc, ten_dan_toc), bỏ qua hoa/thường, khoảng trắng, dấu nháy
+        window.chuanHoaDanToc = function (str) {
+            const s = (str || '').toString().normalize('NFC').toLowerCase().replace(/[\s'’‘`\-]+/g, '');
+            const tenKhac = { 'khme': 'khmer', 'khơme': 'khmer', 'giáy': 'giấy', 'hmông': 'mông', 'stiêng': 'xtiêng', 'thủy': 'thuỷ' };
+            return tenKhac[s] || s;
+        };
+        window.timDanToc = function (ten, danhMuc) {
+            const s = window.chuanHoaDanToc(ten);
+            if (!s) return null;
+            return (danhMuc || []).find(x => window.chuanHoaDanToc(x.ten_dan_toc) === s) || null;
+        };
+
+        // Báo lỗi, quay về đúng bước và tô đỏ ô sai
+        window.baoLoiO = function (inputId, buoc, thongBao) {
+            window.showToast(thongBao, "error");
+            if (currentStep !== buoc) window.goToStep(buoc);
+            const o = document.getElementById(inputId);
+            o.focus();
+            o.classList.add('border-red-500', 'ring-red-200');
+            setTimeout(() => o.classList.remove('border-red-500', 'ring-red-200'), 2000);
+            return false;
+        };
+
         window.validateStep = function (step) {
             const stepDiv = document.getElementById(`step${step}`);
             const requiredInputs = stepDiv.querySelectorAll('input[required], select[required], textarea[required]');
@@ -2131,6 +2158,25 @@
                         setTimeout(() => cmndInput.classList.remove('border-red-500', 'ring-red-200'), 2000);
                         return false;
                     }
+                }
+            }
+
+            // Dân tộc phải có trong danh mục cổng ECDS
+            if ((step === 1 || step === 5) && danhMucDanToc.length > 0) {
+                const danTocInput = document.getElementById('dan_toc');
+                if (danTocInput.value.trim()) {
+                    const dt = window.timDanToc(danTocInput.value, danhMucDanToc);
+                    if (!dt) return window.baoLoiO('dan_toc', 1, "Lỗi: Dân tộc không có trong danh mục, vui lòng chọn từ danh sách!");
+                    danTocInput.value = dt.ten_dan_toc;
+                }
+            }
+
+            // Chuyển viện: phải chọn đơn vị từ danh mục để có đúng mã gửi cổng
+            if ((step === 3 || step === 5) && danhMucDonViChon.length > 0
+                && document.getElementById('tinh_trang_hien_tai').value === 'Chuyển viện') {
+                const maDV = document.getElementById('don_vi_chuyen_toi').value;
+                if (!danhMucDonViChon.some(dv => dv.ma_don_vi === maDV)) {
+                    return window.baoLoiO('don_vi_chuyen_toi_hien_thi', 3, "Lỗi: Vui lòng chọn Đơn vị chuyển tới từ danh sách (không gõ tay)!");
                 }
             }
 
@@ -2570,7 +2616,7 @@
         };
 
         window.removeAccents = function (str) {
-            return str.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+            return (str || '').toString().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd');
         };
         window.getVietnamTime = function () {
             const d = new Date();
@@ -2747,7 +2793,8 @@
             // CÀI ĐẶT FUZZY SEARCH (Địa chỉ, Danh mục bệnh, Nghề, Tộc...)
             const highlightText = (text, searchStr) => {
                 if (!searchStr || !text) return text;
-                const regex = new RegExp(`(${searchStr})`, "gi");
+                const escaped = searchStr.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); // Tên có dấu ngoặc, VD: Bru (Khùa)
+                const regex = new RegExp(`(${escaped})`, "gi");
                 return text.replace(regex, "<span class='bg-yellow-200 font-medium'>$1</span>");
             };
 
@@ -2856,14 +2903,19 @@
                 }
             );
 
-            window.setupFuzzySearch('don_vi_chuyen_toi_hien_thi', 'donViDropdown', () => danhMucDonVi,
-                (item, search) => highlightText(item.ten_don_vi || item.ten || '', search),
+            window.setupFuzzySearch('don_vi_chuyen_toi_hien_thi', 'donViDropdown', () => danhMucDonViChon,
+                (item, search) => `${highlightText(item.ten_don_vi, search)}<div class="text-xs text-gray-500">${item.ma_don_vi}${item.ten_tinh ? ' - ' + item.ten_tinh : ''}</div>`,
                 item => {
-                    document.getElementById('don_vi_chuyen_toi_hien_thi').value = item.ten_don_vi || item.ten || '';
-                    document.getElementById('don_vi_chuyen_toi').value = item.ma_don_vi || item.ma || '';
+                    document.getElementById('don_vi_chuyen_toi_hien_thi').value = item.ten_don_vi;
+                    document.getElementById('don_vi_chuyen_toi').value = item.ma_don_vi;
                 },
-                item => item.ten_don_vi || item.ten || ''
+                // Kèm mã và tỉnh để các đơn vị trùng tên vẫn hiện đủ, và tìm được theo mã/tỉnh
+                item => `${item.ten_don_vi} ${item.ma_don_vi} ${item.ten_tinh || ''}`
             );
+            // Sửa chữ trong ô thì bỏ mã đã chọn trước đó, tránh lưu nhầm mã đơn vị cũ
+            donViChuyenToiHienThi.addEventListener('input', () => {
+                document.getElementById('don_vi_chuyen_toi').value = '';
+            });
             window.setupFuzzySearch('sr_xa_lam_viec_hien_thi', 'srXaLamViecDropdown', () => danhMucHanhChinh,
                 (item, search) => highlightText(`${item.xa} - ${item.tinh} (${item.ma_xa})`, search),
                 item => {
