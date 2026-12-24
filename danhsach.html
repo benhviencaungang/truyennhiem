@@ -409,6 +409,7 @@
 
         window.handleLogout = function () {
             sessionStorage.removeItem('userSession');
+            sessionStorage.removeItem('userSessionNgay');
             window.location.href = 'index.html';
         };
 
@@ -976,6 +977,12 @@
         }; // ĐÂY LÀ DẤU KẾT THÚC CỦA HÀM fetchData
 
         window.addEventListener('DOMContentLoaded', async () => {
+            // Đăng nhập chỉ có hiệu lực trong ngày (giờ Việt Nam), qua ngày phải đăng nhập lại
+            const _ngayVN = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+            if (sessionStorage.getItem('userSessionNgay') !== _ngayVN) {
+                sessionStorage.removeItem('userSession');
+                sessionStorage.removeItem('userSessionNgay');
+            }
             const savedSession = sessionStorage.getItem('userSession');
             if (!savedSession) {
                 // For demonstration/testing in editor, mocking a user if no session

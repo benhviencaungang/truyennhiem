@@ -1285,12 +1285,27 @@
             });
         };
 
+        // Ngày hôm nay theo giờ Việt Nam (YYYY-MM-DD)
+        window.ngayHomNayVN = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+
         window.addEventListener('DOMContentLoaded', async () => {
+            // Đăng nhập chỉ có hiệu lực trong ngày: qua ngày tự đăng xuất để người khác đăng nhập
+            if (sessionStorage.getItem('userSession') && sessionStorage.getItem('userSessionNgay') !== window.ngayHomNayVN()) {
+                sessionStorage.removeItem('userSession');
+                sessionStorage.removeItem('userSessionNgay');
+                const loi = document.getElementById('loginError');
+                loi.textContent = 'Phiên đăng nhập đã hết hạn (chỉ dùng trong ngày). Vui lòng đăng nhập lại.';
+                loi.classList.remove('hidden');
+            }
             const savedSession = sessionStorage.getItem('userSession');
             if (!savedSession) {
                 document.getElementById('login-screen').classList.remove('hidden');
                 return;
             }
+            // Đang mở trang qua 0 giờ: tự đăng xuất
+            setInterval(() => {
+                if (sessionStorage.getItem('userSessionNgay') !== window.ngayHomNayVN()) window.handleLogout();
+            }, 60000);
 
             // Tách biệt try-catch JSON parse để tránh lỗi DOM xóa luôn phiên đăng nhập của người dùng
             let parsedUser;
@@ -1390,6 +1405,7 @@
                 }
 
                 sessionStorage.setItem('userSession', JSON.stringify(data));
+                sessionStorage.setItem('userSessionNgay', window.ngayHomNayVN());
                 window.location.reload();
 
             } catch (ex) {
@@ -1401,6 +1417,7 @@
 
         window.handleLogout = function () {
             sessionStorage.removeItem('userSession');
+            sessionStorage.removeItem('userSessionNgay');
             sessionStorage.removeItem('editReportId');
             window.location.reload();
         };
