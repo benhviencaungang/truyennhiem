@@ -1,15 +1,27 @@
 {
   "manifest_version": 3,
   "name": "HIS - Nhập bệnh truyền nhiễm",
-  "version": "1.2.1",
-  "description": "Thêm nút Nhập bệnh truyền nhiễm vào HIS, mở form báo cáo ngay trên HIS và tự điền thông tin bệnh nhân. Cấu hình tự cập nhật từ GitHub. IT Design: Trần Quốc Huy",
-  "permissions": ["storage"],
-  "host_permissions": ["https://benhviencaungang.github.io/*"],
-  "background": { "service_worker": "background.js" },
+  "version": "2.0.0",
+  "description": "Thêm nút Nhập bệnh truyền nhiễm vào HIS (màn hình Tra cứu bệnh nhân), mở form ngay trên HIS và tự điền thông tin. Cài 1 lần, code tự cập nhật từ GitHub. IT Design: Trần Quốc Huy",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://benhviencaungang.github.io/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "content_scripts": [
     {
-      "matches": ["https://bvvinhlong.vncare.vn/*", "http://bvvinhlong.vncare.vn/*"],
-      "js": ["content.js"],
+      "matches": [
+        "https://bvvinhlong.vncare.vn/*",
+        "http://bvvinhlong.vncare.vn/*"
+      ],
+      "js": [
+        "du-phong.js",
+        "content.js"
+      ],
       "all_frames": true,
       "run_at": "document_idle"
     }
