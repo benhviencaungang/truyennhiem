@@ -10,11 +10,7 @@
         appUrl: 'https://benhviencaungang.github.io/truyennhiem/index.html',
         nut: [
             { ma: 'hanh-chinh', khung: 'tcHanhChinh', viTri: 'dau', chiKhiDiaChiCo: 'NTU02D059_TraCuuBenhNhan', nhan: '🦠 Cập nhật bệnh truyền nhiễm',
-              truong: { ten: 'tcHanhChinhlblTENBENHNHAN', maBA: 'tcHanhChinhlblMAHOSOBENHAN', cccd: 'tcHanhChinhlblCCCD', ngaySinh: 'tcHanhChinhlblNGAYSINH', gioiTinh: 'tcHanhChinhlblGIOITINH', danToc: 'tcHanhChinhlblTEN_DANTOC', ngheNghiep: 'tcHanhChinhlblTENNGHENGHIEP', diaChi: 'tcHanhChinhlblDIACHI', sdt: 'tcHanhChinhlblSDTBN', ngayVao: 'tcHanhChinhlblTHOIGIANVAOVIEN' } },
-            { ma: 'dong-thong-tin', khung: 'divMsg', viTri: 'sau', nhan: '🦠 Nhập bệnh truyền nhiễm',
-              truong: { ten: 'lblMSG_TENBENHNHAN', maBA: 'lblMSG_MABENHAN', cccd: 'lblMSG_CCCD', ngaySinh: 'lblMSG_NGAYSINH', gioiTinh: 'lblMSG_GIOITINH', diaChi: 'lblMSG_DIACHI' },
-              luoi: { dong: '#grdBenhNhan tr.jqgrow.ui-state-highlight', o: 'td[aria-describedby="grdBenhNhan_{cot}"]', khopTruong: 'maBA', khopCot: 'MABENHAN',
-                      truong: { icd: 'MABENHCHINH', ngayVao: 'THOIGIANVAOVIEN', ngayVaoKhoa: 'NGAYVAOKHOA', ngheNghiep: 'TENNGHENGHIEP' } } }
+              truong: { ten: 'tcHanhChinhlblTENBENHNHAN', maBA: 'tcHanhChinhlblMAHOSOBENHAN', cccd: 'tcHanhChinhlblCCCD', ngaySinh: 'tcHanhChinhlblNGAYSINH', gioiTinh: 'tcHanhChinhlblGIOITINH', danToc: 'tcHanhChinhlblTEN_DANTOC', ngheNghiep: 'tcHanhChinhlblTENNGHENGHIEP', diaChi: 'tcHanhChinhlblDIACHI', sdt: 'tcHanhChinhlblSDTBN', ngayVao: 'tcHanhChinhlblTHOIGIANVAOVIEN' } }
         ]
     };
     let CH = MAC_DINH;
@@ -28,10 +24,11 @@
         return false;
     };
 
+    // Chỉ hiện nút ở đúng màn hình (mặc định: Tra cứu bệnh nhân NTU02D059_TraCuuBenhNhan)
     function dungManHinh(n) {
-        if (!n.chiKhiDiaChiCo) return true;
-        if (location.href.includes(n.chiKhiDiaChiCo)) return true;
-        try { return window.top.location.href.includes(n.chiKhiDiaChiCo); } catch (e) { return true; }
+        const can = n.chiKhiDiaChiCo || 'NTU02D059_TraCuuBenhNhan';
+        if (location.href.includes(can)) return true;
+        try { return window.top.location.href.includes(can); } catch (e) { return false; }
     }
 
     // Lấy chữ thô theo cấu hình; trang bệnh truyền nhiễm tự chuẩn hóa (ngày, CCCD, SĐT...)
@@ -115,10 +112,10 @@
 
     function ganNut() {
         (CH.nut || []).forEach(n => {
-            const khung = document.getElementById(n.khung);
-            if (!khung || !n.truong || !dungManHinh(n)) return;
             const idThanh = 'tn-his-thanh-' + n.ma;
             let thanh = document.getElementById(idThanh);
+            const khung = document.getElementById(n.khung);
+            if (!khung || !n.truong || !dungManHinh(n)) { if (thanh) thanh.remove(); return; }
             if (!thanh) {
                 thanh = document.createElement('div');
                 thanh.id = idThanh;
