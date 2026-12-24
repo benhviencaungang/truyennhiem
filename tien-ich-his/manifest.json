@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "HIS - Nhập bệnh truyền nhiễm",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Thêm nút Nhập bệnh truyền nhiễm vào HIS, mở form báo cáo ngay trên HIS và tự điền thông tin bệnh nhân. Cấu hình tự cập nhật từ GitHub. IT Design: Trần Quốc Huy",
   "permissions": ["storage"],
   "host_permissions": ["https://benhviencaungang.github.io/*"],
