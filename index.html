@@ -2707,8 +2707,8 @@
             if (nn) o('nghe_nghiep').value = nn.ten_nghe;
             else thieu.push(`Nghề nghiệp${d.ngheNghiep ? ' (HIS: ' + d.ngheNghiep + ')' : ''}`);
 
-            // Địa chỉ HIS dạng "Ấp ...-Xã ...-Tỉnh ..."
-            const phan = (d.diaChi || '').split('-').map(x => x.trim()).filter(Boolean);
+            // Địa chỉ HIS dạng "Ấp ...-Xã ...-Tỉnh ..." hoặc "Ấp ..., Xã ..., Tỉnh ..." (ngăn bằng dấu - hoặc dấu phẩy)
+            const phan = (d.diaChi || '').split(/\s*[-,;]\s*/).map(x => x.trim()).filter(Boolean);
             let daDienDiaChi = false;
             if (phan.length >= 2) {
                 const tinh = danhMucHanhChinh.find(x => bo(x.tinh) === bo(phan[phan.length - 1]));
