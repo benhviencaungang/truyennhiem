@@ -134,7 +134,7 @@
             <div class="flex-1 min-w-[200px]">
                 <label class="block text-sm font-medium text-gray-700 mb-1">Tìm kiếm (Tên / CCCD)</label>
                 <div class="relative">
-                    <input type="text" id="filterKeyword" placeholder="Nhập tên hoặc số giấy tờ..."
+                    <input type="text" id="filterKeyword" placeholder="Nhập tên, số giấy tờ hoặc mã BA..."
                         class="border border-gray-300 rounded p-2 focus:ring-2 focus:ring-blue-500 outline-none w-full pr-8">
                     <div class="absolute inset-y-0 right-0 flex items-center pr-2 pointer-events-none text-gray-400">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -409,6 +409,7 @@
 
         window.handleLogout = function () {
             sessionStorage.removeItem('userSession');
+            sessionStorage.removeItem('userSessionNgay');
             window.location.href = 'index.html';
         };
 
@@ -665,6 +666,7 @@
                         ` : ''}
                         <td class="px-3 py-3 whitespace-nowrap">
                         <div class="font-medium ${hasTest ? 'text-red-900' : 'text-gray-900'}">${row.ho_va_ten || ''}</div>
+                        ${row.ma_benh_an ? `<div class="text-xs text-purple-700 mt-0.5">Mã BA: <span class="font-mono font-medium">${row.ma_benh_an}</span></div>` : ''}
                         ${currentUser.quyen === 'admin' ? `
                             <div class="text-xs ${hasTest ? 'text-red-600' : 'text-blue-600'} mt-0.5">${row.khoa_phong || 'Chưa rõ khoa'}</div>
                             <div class="text-xs text-gray-500 mt-0.5">CCCD: <span class="font-medium">${row.cmnd || '-'}</span></div>${row.dien_thoai ? `
@@ -919,7 +921,8 @@
                 filteredData = filteredData.filter(item => {
                     const tenMatch = window.removeAccents(item.ho_va_ten).includes(keywordInput);
                     const cmndMatch = window.removeAccents(item.cmnd || '').includes(keywordInput);
-                    return tenMatch || cmndMatch;
+                    const maBAMatch = window.removeAccents(item.ma_benh_an || '').includes(keywordInput);
+                    return tenMatch || cmndMatch || maBAMatch;
                 });
             }
 
@@ -974,6 +977,12 @@
         }; // ĐÂY LÀ DẤU KẾT THÚC CỦA HÀM fetchData
 
         window.addEventListener('DOMContentLoaded', async () => {
+            // Đăng nhập chỉ có hiệu lực trong ngày (giờ Việt Nam), qua ngày phải đăng nhập lại
+            const _ngayVN = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+            if (sessionStorage.getItem('userSessionNgay') !== _ngayVN) {
+                sessionStorage.removeItem('userSession');
+                sessionStorage.removeItem('userSessionNgay');
+            }
             const savedSession = sessionStorage.getItem('userSession');
             if (!savedSession) {
                 // For demonstration/testing in editor, mocking a user if no session

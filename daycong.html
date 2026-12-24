@@ -1182,6 +1182,12 @@
             };
 
         window.addEventListener('DOMContentLoaded', async () => {
+            // Đăng nhập chỉ có hiệu lực trong ngày (giờ Việt Nam), qua ngày phải đăng nhập lại
+            const _ngayVN = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+            if (sessionStorage.getItem('userSessionNgay') !== _ngayVN) {
+                sessionStorage.removeItem('userSession');
+                sessionStorage.removeItem('userSessionNgay');
+            }
                 const savedSession = sessionStorage.getItem('userSession');
                 if (!savedSession) { window.location.href = 'index.html'; return; }
                 currentUser = JSON.parse(savedSession);
