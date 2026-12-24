@@ -1,0 +1,53 @@
+{
+  "ghiChu": "Cấu hình tiện ích HIS - Nhập bệnh truyền nhiễm. Sửa file này rồi đẩy lên GitHub, các máy tự nhận trong khoảng 5-15 phút. IT Design: Trần Quốc Huy",
+  "phienBanTienIch": "1.2.0",
+  "linkTaiTienIch": "https://benhviencaungang.github.io/truyennhiem/tien-ich-his/HIS-TruyenNhiem.zip",
+  "appUrl": "https://benhviencaungang.github.io/truyennhiem/index.html",
+  "nut": [
+    {
+      "ma": "hanh-chinh",
+      "khung": "tcHanhChinh",
+      "viTri": "dau",
+      "chiKhiDiaChiCo": "NTU02D059_TraCuuBenhNhan",
+      "nhan": "🦠 Cập nhật bệnh truyền nhiễm",
+      "truong": {
+        "ten": "tcHanhChinhlblTENBENHNHAN",
+        "maBA": "tcHanhChinhlblMAHOSOBENHAN",
+        "cccd": "tcHanhChinhlblCCCD",
+        "ngaySinh": "tcHanhChinhlblNGAYSINH",
+        "gioiTinh": "tcHanhChinhlblGIOITINH",
+        "danToc": "tcHanhChinhlblTEN_DANTOC",
+        "ngheNghiep": "tcHanhChinhlblTENNGHENGHIEP",
+        "diaChi": "tcHanhChinhlblDIACHI",
+        "sdt": "tcHanhChinhlblSDTBN",
+        "ngayVao": "tcHanhChinhlblTHOIGIANVAOVIEN"
+      }
+    },
+    {
+      "ma": "dong-thong-tin",
+      "khung": "divMsg",
+      "viTri": "sau",
+      "nhan": "🦠 Nhập bệnh truyền nhiễm",
+      "truong": {
+        "ten": "lblMSG_TENBENHNHAN",
+        "maBA": "lblMSG_MABENHAN",
+        "cccd": "lblMSG_CCCD",
+        "ngaySinh": "lblMSG_NGAYSINH",
+        "gioiTinh": "lblMSG_GIOITINH",
+        "diaChi": "lblMSG_DIACHI"
+      },
+      "luoi": {
+        "dong": "#grdBenhNhan tr.jqgrow.ui-state-highlight",
+        "o": "td[aria-describedby=\"grdBenhNhan_{cot}\"]",
+        "khopTruong": "maBA",
+        "khopCot": "MABENHAN",
+        "truong": {
+          "icd": "MABENHCHINH",
+          "ngayVao": "THOIGIANVAOVIEN",
+          "ngayVaoKhoa": "NGAYVAOKHOA",
+          "ngheNghiep": "TENNGHENGHIEP"
+        }
+      }
+    }
+  ]
+}

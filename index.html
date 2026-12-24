@@ -362,7 +362,7 @@
                             </div>
 
                             <!-- Nghề nghiệp Fuzzy với Icon Dropdown -->
-                            <div class="relative md:col-span-2">
+                            <div class="relative">
                                 <label class="block text-sm font-medium text-gray-700 mb-1">Nghề nghiệp (7)</label>
                                 <div class="relative cursor-pointer">
                                     <input type="text" id="nghe_nghiep" autocomplete="off"
@@ -377,6 +377,13 @@
                                     </div>
                                 </div>
                                 <div id="ngheNghiepDropdown" class="dropdown-list"></div>
+                            </div>
+                            <!-- Mã bệnh án HIS: chỉ lưu để tra cứu, không đẩy lên cổng ECDS -->
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Mã bệnh án (HIS)</label>
+                                <input type="text" id="ma_benh_an" placeholder="Tự lấy khi mở từ HIS, VD: BA00045406"
+                                    oninput="this.value = this.value.toUpperCase().replace(/\s/g, '')"
+                                    class="w-full border border-gray-300 rounded p-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
                             </div>
                         </div>
                     </div>
@@ -1331,6 +1338,8 @@
                 const editId = sessionStorage.getItem('editReportId');
                 if (editId) {
                     await window.loadEditData(editId);
+                } else {
+                    window.dienTuHIS(); // Mở từ nút trên HIS: tự điền thông tin bệnh nhân
                 }
 
             } catch (error) {
@@ -2016,6 +2025,7 @@
                 const excelData = allData.map(item => ({
                     "STT (1)": item.id,
                     "Họ và tên (2)": item.ho_va_ten || "",
+                    "Mã bệnh án (HIS)": item.ma_benh_an || "",
                     "Mã số quản lý tại cơ sở (nếu có) (17)": item.ma_so_ql || "",
                     "CMND (3)": item.cmnd || "",
                     "Ngày sinh (4)": item.ngay_sinh || "",
@@ -2282,6 +2292,7 @@
             const payload = {
                 khoa_phong: document.getElementById('khoa_phong').value,
                 ho_va_ten: document.getElementById('ho_va_ten').value,
+                ma_benh_an: document.getElementById('ma_benh_an').value.trim() || null,
                 cmnd: document.getElementById('cmnd').value,
                 ngay_sinh: window.formatDDMMYYYY(document.getElementById('ngay_sinh').value),
                 gioi_tinh: document.getElementById('gioi_tinh').value,
@@ -2442,12 +2453,20 @@
             } else {
                 result = await supabaseClient.from('form_benh_truyen_nhiem').insert([payload]);
             }
+            if (result.error && /ma_benh_an/.test(result.error.message || '')) {
+                console.warn('Supabase chưa có cột ma_benh_an, lưu tạm không kèm mã bệnh án');
+                delete payload.ma_benh_an;
+                result = editId
+                    ? await supabaseClient.from('form_benh_truyen_nhiem').update(payload).eq('id', editId)
+                    : await supabaseClient.from('form_benh_truyen_nhiem').insert([payload]);
+            }
 
             if (result.error) {
                 console.error(result.error);
                 window.showToast("Lỗi khi lưu: " + result.error.message, 'error');
             } else {
                 window.showToast(editId ? "Cập nhật thành công!" : "Lưu báo cáo thành công! Form đã được làm sạch.");
+                if (window.parent !== window) window.parent.postMessage({ nguon: 'truyennhiem', loai: 'da-luu', maBA: document.getElementById('ma_benh_an').value.trim() }, '*');
 
                 if (editId) {
                     sessionStorage.removeItem('editReportId');
@@ -2503,6 +2522,7 @@
 
             document.getElementById('khoa_phong').value = data.khoa_phong || '';
             document.getElementById('ho_va_ten').value = data.ho_va_ten || '';
+            document.getElementById('ma_benh_an').value = data.ma_benh_an || '';
             document.getElementById('cmnd').value = data.cmnd || '';
             document.getElementById('ngay_sinh').value = window.formatYYYYMMDD(data.ngay_sinh);
             document.getElementById('gioi_tinh').value = data.gioi_tinh || '';
@@ -2613,6 +2633,106 @@
                 (sr.lichSuDiChuyenDichTe || []).forEach(d => window.addDichTeSotRetRow(d));
             }
             window.goToStep(1);
+        };
+
+        // ===== NHẬN THÔNG TIN BỆNH NHÂN TỪ HIS (qua nút trên HIS) =====
+        window.layDuLieuHIS = function () {
+            const m = location.hash.match(/[#&]his=([^&]*)/);
+            if (!m) return null;
+            let d;
+            try { d = JSON.parse(decodeURIComponent(m[1])); } catch (e) { return null; }
+            // Tiện ích gửi chữ thô lấy từ HIS, chuẩn hóa tại đây (sửa ở đây là các máy tự nhận)
+            const s = v => (v || '').toString().replace(/\s+/g, ' ').trim();
+            const ngay = v => (s(v).match(/\d{2}\/\d{2}\/\d{4}/) || [''])[0];
+            const ngaySinhHIS = s(d.ngaySinhHIS || d.ngaySinh);
+            let ngaySinh = ngay(ngaySinhHIS);
+            if (ngaySinh) { const [dd, mm] = ngaySinh.split('/').map(Number); if (dd < 1 || dd > 31 || mm < 1 || mm > 12) ngaySinh = ''; }
+            return {
+                ten: s(d.ten),
+                maBA: s(d.maBA).toUpperCase(),
+                cccd: (s(d.cccd).match(/\d{9,20}/) || [''])[0],
+                ngaySinh, ngaySinhHIS,
+                gioiTinh: s(d.gioiTinh),
+                danToc: s(d.danToc),
+                ngheNghiep: s(d.ngheNghiep),
+                diaChi: s(d.diaChi),
+                sdt: s(d.sdt).replace(/\D/g, ''),
+                ngayVao: ngay(d.ngayVao) || ngay(d.ngayVaoKhoa),
+                icd: s(d.icd).split(/[\s;,-]/)[0]
+            };
+        };
+
+        window.dienTuHIS = function () {
+            const d = window.layDuLieuHIS();
+            if (!d) return;
+            const o = id => document.getElementById(id);
+            const bo = s => window.removeAccents(s || '').replace(/^(tinh|thanh pho|tp\.?|xa|phuong|thi tran|dac khu|huyen|quan|thi xa)\s+/, '').replace(/\s+/g, ' ').trim();
+            const thieu = [];
+
+            if (d.ten) o('ho_va_ten').value = window.toTitleCase(d.ten);
+            if (d.cccd) o('cmnd').value = d.cccd.replace(/\D/g, '');
+            else thieu.push('CCCD');
+            if (d.ngaySinh) {
+                o('ngay_sinh').value = window.formatYYYYMMDD(d.ngaySinh);
+                o('ngay_sinh').dispatchEvent(new Event('change'));
+            } else thieu.push(`Ngày sinh${d.ngaySinhHIS ? ' (HIS: ' + d.ngaySinhHIS + ', thiếu ngày/tháng)' : ''}`);
+            if (d.gioiTinh === 'Nam' || d.gioiTinh === 'Nữ') o('gioi_tinh').value = d.gioiTinh;
+            if (d.danToc) {
+                const dt = window.timDanToc(d.danToc, danhMucDanToc);
+                if (dt) o('dan_toc').value = dt.ten_dan_toc;
+            }
+            if (d.sdt) o('dien_thoai').value = d.sdt;
+            else thieu.push('Số điện thoại');
+            if (d.maBA) o('ma_benh_an').value = d.maBA;
+
+            // Nghề nghiệp: chỉ điền nếu trùng tên trong danh mục bệnh truyền nhiễm, không thì để chọn
+            const nn = d.ngheNghiep && danhMucNgheNghiep.find(x => bo(x.ten_nghe || '') === bo(d.ngheNghiep));
+            if (nn) o('nghe_nghiep').value = nn.ten_nghe;
+            else thieu.push(`Nghề nghiệp${d.ngheNghiep ? ' (HIS: ' + d.ngheNghiep + ')' : ''}`);
+
+            // Địa chỉ HIS dạng "Ấp ...-Xã ...-Tỉnh ..."
+            const phan = (d.diaChi || '').split('-').map(x => x.trim()).filter(Boolean);
+            let daDienDiaChi = false;
+            if (phan.length >= 2) {
+                const tinh = danhMucHanhChinh.find(x => bo(x.tinh) === bo(phan[phan.length - 1]));
+                if (tinh) {
+                    o('tinh_tp').value = tinh.tinh;
+                    danhSachXaCuaTinh = danhMucHanhChinh.filter(x => x.tinh === tinh.tinh && x.xa);
+                    o('xa_phuong').disabled = false;
+                    o('xa_phuong').placeholder = `Chọn Xã thuộc ${tinh.tinh}...`;
+                    // Tìm xã từ phải sang trái (địa chỉ cũ có thể còn cấp huyện)
+                    for (let i = phan.length - 2; i >= 0; i--) {
+                        const xa = danhSachXaCuaTinh.find(x => bo(x.xa) === bo(phan[i]));
+                        if (xa) {
+                            o('xa_phuong').value = xa.xa;
+                            o('quan_huyen').value = xa.xa;
+                            o('dia_chi_chi_tiet').value = phan.slice(0, i).join(', ');
+                            daDienDiaChi = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (!daDienDiaChi) {
+                // Phần trước dấu - đầu tiên là địa chỉ cụ thể; Tỉnh/Xã không khớp danh mục thì chọn tay
+                o('dia_chi_chi_tiet').value = phan.length >= 2 ? phan[0] : (d.diaChi || '');
+                thieu.push(`Tỉnh/Xã${d.diaChi ? ' (HIS: ' + phan.slice(1).join(' - ') + ')' : ''}`);
+            }
+
+            // Chẩn đoán: chỉ điền nếu mã ICD của HIS có trong danh mục bệnh truyền nhiễm
+            const icd = (d.icd || '').toUpperCase().trim();
+            if (icd) {
+                const maCua = b => [b.ma_icd_chinh, b.ma_icd, b.ma_icd10].filter(Boolean).join(';').toUpperCase().split(/[;,\s]+/);
+                const benh = danhMucBenh.find(b => maCua(b).includes(icd)) || danhMucBenh.find(b => maCua(b).includes(icd.slice(0, 3)));
+                if (benh && window.chonBenhHIS) window.chonBenhHIS(benh);
+                else thieu.push(`Chẩn đoán (HIS: ${icd} không thuộc danh mục truyền nhiễm)`);
+            }
+
+            if (d.ngayVao) o('ngay_nhap_vien').value = window.formatYYYYMMDD(d.ngayVao);
+
+            window.showToast(thieu.length
+                ? `Đã lấy thông tin từ HIS. Cần bổ sung: ${thieu.join(', ')}`
+                : 'Đã lấy thông tin bệnh nhân từ HIS', thieu.length ? 'error' : 'success');
         };
 
         window.removeAccents = function (str) {
@@ -2821,7 +2941,7 @@
                     const nameKey = item.ten_benh_chung ? 'ten_benh_chung' : (keys.find(k => k.toLowerCase().includes('benh')) || keys[1] || keys[0]);
                     return highlightText(item[nameKey] || '', search);
                 },
-                item => {
+                window.chonBenhHIS = item => {
                     const keys = Object.keys(item);
                     const nameKey = item.ten_benh_chung ? 'ten_benh_chung' : (keys.find(k => k.toLowerCase().includes('benh')) || keys[1] || keys[0]);
                     const tenBenh = item[nameKey] || '';
