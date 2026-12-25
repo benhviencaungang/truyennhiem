@@ -2,7 +2,7 @@
   "ghiChu": "Cấu hình tiện ích HIS - Nhập bệnh truyền nhiễm. Sửa file này hoặc tien-ich-his/his-nut.js rồi đẩy lên GitHub, các máy tự nhận trong khoảng 5-15 phút. Mỗi lần sửa index.html, đổi số sau ?v= trong appUrl. phienBanTienIch chỉ tăng khi phải cài lại bộ nạp (rất hiếm). IT Design: Trần Quốc Huy",
   "phienBanTienIch": "2.0.0",
   "linkTaiTienIch": "https://benhviencaungang.github.io/truyennhiem/tien-ich-his/HIS-TruyenNhiem.zip",
-  "appUrl": "https://benhviencaungang.github.io/truyennhiem/index.html?v=20261224-3",
+  "appUrl": "https://benhviencaungang.github.io/truyennhiem/index.html?v=20261225-1",
   "nut": [
     {
       "ma": "hanh-chinh",
