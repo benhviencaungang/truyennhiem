@@ -344,9 +344,9 @@
 
                             <!-- Dân tộc Fuzzy với Icon Dropdown -->
                             <div class="relative">
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Dân tộc (6)</label>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Dân tộc (6) <span class="text-red-500">*</span></label>
                                 <div class="relative cursor-pointer">
-                                    <input type="text" id="dan_toc" autocomplete="off"
+                                    <input type="text" id="dan_toc" required autocomplete="off"
                                         placeholder="Gõ để tìm hoặc click để chọn..."
                                         oninput="this.value = window.toTitleCase(this.value)"
                                         class="w-full border border-gray-300 rounded p-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none cursor-pointer pr-8">
@@ -363,9 +363,9 @@
 
                             <!-- Nghề nghiệp Fuzzy với Icon Dropdown -->
                             <div class="relative">
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Nghề nghiệp (7)</label>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Nghề nghiệp (7) <span class="text-red-500">*</span></label>
                                 <div class="relative cursor-pointer">
-                                    <input type="text" id="nghe_nghiep" autocomplete="off"
+                                    <input type="text" id="nghe_nghiep" required autocomplete="off"
                                         placeholder="Gõ tìm hoặc click chọn nghề nghiệp..."
                                         class="w-full border border-gray-300 rounded p-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none cursor-pointer pr-8">
                                     <div class="absolute inset-y-0 right-0 flex items-center pr-2 pointer-events-none">
@@ -2186,6 +2186,15 @@
                         return false;
                     }
                 }
+            }
+
+            // Nghề nghiệp bắt buộc và phải chọn đúng tên trong danh mục
+            if ((step === 1 || step === 5) && danhMucNgheNghiep.length > 0) {
+                const nnInput = document.getElementById('nghe_nghiep');
+                const tenNghe = x => x.ten_nghe || x[Object.keys(x).find(k => k.toLowerCase().includes('nghe'))] || '';
+                const nn = danhMucNgheNghiep.find(x => window.removeAccents(tenNghe(x)).trim() === window.removeAccents(nnInput.value).trim());
+                if (!nn) return window.baoLoiO('nghe_nghiep', 1, "Lỗi: Nghề nghiệp không có trong danh mục, vui lòng chọn từ danh sách!");
+                nnInput.value = tenNghe(nn);
             }
 
             // Dân tộc phải có trong danh mục cổng ECDS
